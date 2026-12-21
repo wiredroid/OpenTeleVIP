@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.3 (OpenTeleVIP — Auto Update Reload & External Launcher App)
+
+- **Automatic Update Reload (`ModuleUpdateWatcher`)**: Listens for `ACTION_PACKAGE_REPLACED` on `io.github.wiredroid.opentelevip`. If the hooked Telegram client is in the background (and not on a VoIP call), it automatically stops the stale process so LSPosed/Vector loads the new version on next open. If in the foreground or missed, it prompts on resume and displays a sticky **"Tap to restart & load update"** banner at the top of OpenTeleVIP Settings.
+- **External OpenTeleVIP Launcher App (`CompanionActivity`)**: Enabled in the Android app drawer by default (toggleable inside the app) and wired to LSPosed/Vector's module settings button. Scans all installed supported Telegram clients (`<queries>` declared for Android 11–17) with a 1-tap **"Open Settings"** button that deep-links straight into OpenTeleVIP Settings (and auto-restarts if the client is running an older version).
+- **NagramX Fork Added to Supported Clients**: Added `fork.risin42.nagramx` (`13.4.6`) to `compat.json` and `ClientCompatRegistry` (now **18 supported clients**).
+
 ## 2.2.2 (OpenTeleVIP — Full Runtime Audit & Bug Fixes)
 
 - **Supported Clients & Built-in Ad Rules Fixed (`ModuleResources`)**: Added direct `ZipFile` APK resource loading so `compat.json` (17 clients) and `adblock/builtin_rules.txt` (270 rules across 11 languages) always load under LSPosed/Vector's `InMemoryDexClassLoader`, plus an embedded fallback mirror in `ClientCompatRegistry`.

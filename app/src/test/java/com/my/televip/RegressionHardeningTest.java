@@ -156,13 +156,21 @@ public class RegressionHardeningTest {
     }
 
     @Test
-    public void clientCompatRegistryAlwaysHas17Clients() {
+    public void clientCompatRegistryAlwaysHas18Clients() {
         ClientCompatRegistry.loadFromJson("{\"checked\":\"2026-12-22\",\"clients\":{}}");
         java.util.List<ClientCompatRegistry.ClientEntry> all = ClientCompatRegistry.getAllClients();
-        assertTrue("Expected >= 17 supported clients, got " + all.size(), all.size() >= 17);
+        assertTrue("Expected >= 18 supported clients, got " + all.size(), all.size() >= 18);
         assertNotNull(ClientCompatRegistry.getClient("org.telegram.messenger"));
         assertNotNull(ClientCompatRegistry.getClient("tw.nekomimi.nekogram"));
         assertNotNull(ClientCompatRegistry.getClient("ua.entaytion.entinygram"));
+        assertNotNull(ClientCompatRegistry.getClient("fork.risin42.nagramx"));
+    }
+
+    @Test
+    public void moduleUpdateWatcherDetectsNewerVersion() {
+        assertTrue(com.my.televip.updates.ModuleUpdateWatcher.isUpdatePending(409, 408));
+        assertFalse(com.my.televip.updates.ModuleUpdateWatcher.isUpdatePending(409, 409));
+        assertFalse(com.my.televip.updates.ModuleUpdateWatcher.isUpdatePending(407, 409));
     }
 
     @Test

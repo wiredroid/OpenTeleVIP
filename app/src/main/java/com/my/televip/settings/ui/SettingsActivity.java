@@ -245,6 +245,23 @@ public class SettingsActivity {
         header.addView(themeBtn);
         root.addView(header);
 
+        // Sticky update-pending banner when a newer OpenTeleVIP APK is installed on disk
+        String pendingUpdateVer = com.my.televip.updates.ModuleUpdateWatcher.getPendingUpdateVersion(context);
+        if (pendingUpdateVer != null) {
+            TextView banner = makeText(
+                    "OpenTeleVIP v" + pendingUpdateVer + " installed (running v" + BuildConfig.VERSION_NAME
+                            + ") · Tap to restart & load update",
+                    13f, palette.onPrimary, true);
+            banner.setGravity(Gravity.CENTER);
+            banner.setPadding(dp(14), dp(10), dp(14), dp(10));
+            banner.setBackground(roundBox(palette.primary, Color.TRANSPARENT, dp(12)));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bp.setMargins(dp(12), dp(8), dp(12), 0);
+            banner.setOnClickListener(v -> com.my.televip.updates.ModuleUpdateWatcher.restartClient(context, true));
+            root.addView(banner, bp);
+        }
+
         // Live cross-tab search bar
         EditText search = new EditText(context);
         search.setHint(Translator.get(Keys.SearchHint));
@@ -1309,8 +1326,41 @@ public class SettingsActivity {
                             }
                         }
                     });
+
+            // External launcher deep-link: open OpenTeleVIP Settings directly when launched from CompanionActivity
+            Class<?> launchCls = ClassLoad.getClass(ClassNames.LAUNCH_ACTIVITY);
+            Class<?> targetCls = launchCls != null ? launchCls : Activity.class;
+            HMethod.hookMethod(targetCls, "onNewIntent", Intent.class, new AbstractMethodHook() {
+                @Override
+                protected void afterMethod(MethodHookParam param) {
+                    if (param.thisObject instanceof Activity && param.args.length > 0 && param.args[0] instanceof Intent) {
+                        handleExternalOpenIntent((Activity) param.thisObject, (Intent) param.args[0], settingsController);
+                    }
+                }
+            });
+            HMethod.hookMethod(targetCls, "onResume", new AbstractMethodHook() {
+                @Override
+                protected void afterMethod(MethodHookParam param) {
+                    if (param.thisObject instanceof Activity) {
+                        Activity act = (Activity) param.thisObject;
+                        handleExternalOpenIntent(act, act.getIntent(), settingsController);
+                    }
+                }
+            });
         } catch (Throwable e) {
             Logger.e(e);
         }
+    }
+
+    private static void handleExternalOpenIntent(Activity activity, Intent intent, SettingsController controller) {
+        if (activity == null || intent == null) return;
+        if (!intent.getBooleanExtra(com.my.televip.updates.ModuleUpdateWatcher.EXTRA_OPEN_SETTINGS, false)) return;
+        intent.removeExtra(com.my.televip.updates.ModuleUpdateWatcher.EXTRA_OPEN_SETTINGS);
+        long expected = intent.getLongExtra(com.my.televip.updates.ModuleUpdateWatcher.EXTRA_EXPECTED_VERSION, 0L);
+        if (com.my.televip.updates.ModuleUpdateWatcher.isUpdatePending(expected, BuildConfig.VERSION_CODE)) {
+            com.my.televip.updates.ModuleUpdateWatcher.restartClient(activity, true);
+            return;
+        }
+        AndroidUtilities.runOnUIThread(controller::openView, 250);
     }
 }

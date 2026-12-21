@@ -38,6 +38,7 @@ public class TeleVip {
 
             ConfigManager.loadAndRead(context);
             SettingsManager.init(settingsController);
+            com.my.televip.updates.ModuleUpdateWatcher.init(context);
             GhostMode.warnIfNotWorking();
             UpdateCheck.init(settingsController);
 

@@ -44,7 +44,7 @@ public final class ClientCompatRegistry {
     private static final String FALLBACK_COMPAT_JSON =
             "{\n"
             + "  \"checked\": \"2026-12-22\",\n"
-            + "  \"module\": \"2.2.2\",\n"
+            + "  \"module\": \"2.2.3\",\n"
             + "  \"clients\": {\n"
             + "    \"org.telegram.messenger\": { \"name\": \"Telegram\", \"ok\": [\"13.4.6\", \"13.3.1\"], \"broken\": [], \"url\": \"https://telegram.org/android\" },\n"
             + "    \"org.telegram.messenger.web\": { \"name\": \"Telegram (Direct)\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://telegram.org/android\" },\n"
@@ -59,6 +59,7 @@ public final class ClientCompatRegistry {
             + "    \"momo.gram\": { \"name\": \"Momogram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/Dicot0721/Momogram/releases\" },\n"
             + "    \"xyz.nextalone.nagram\": { \"name\": \"Nagram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/NextAlone/Nagram/releases\" },\n"
             + "    \"nu.gpu.nagramx\": { \"name\": \"NagramX\", \"ok\": [\"12.9.2\"], \"broken\": [], \"url\": \"https://github.com/risin42/NagramX/releases\" },\n"
+            + "    \"fork.risin42.nagramx\": { \"name\": \"NagramX Fork\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/risin42/NagramX/releases\" },\n"
             + "    \"app.nicegram\": { \"name\": \"Nicegram\", \"ok\": [\"1.67.1\"], \"broken\": [], \"url\": \"https://nicegram.app\" },\n"
             + "    \"org.telegram.plus\": { \"name\": \"Plus Messenger\", \"ok\": [\"13.2.2.2\"], \"broken\": [], \"url\": \"https://play.google.com/store/apps/details?id=org.telegram.plus\" },\n"
             + "    \"org.telegram.group\": { \"name\": \"Turrit\", \"ok\": [\"1.9.0.5.1\"], \"broken\": [], \"url\": \"https://turrit.org\" },\n"

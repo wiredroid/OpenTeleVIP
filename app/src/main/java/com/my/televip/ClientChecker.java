@@ -48,7 +48,7 @@ public class ClientChecker {
         VERIFIED_BUILD.put(ClientType.TGConnect, "11.13.1 (11130109)");
         VERIFIED_BUILD.put(ClientType.Nagram, "13.4.6");
         VERIFIED_BUILD.put(ClientType.NagramX, "12.9.2");
-        VERIFIED_BUILD.put(ClientType.NagramXF, "12.7.3 (1245)");
+        VERIFIED_BUILD.put(ClientType.NagramXF, "13.4.6");
         VERIFIED_BUILD.put(ClientType.Nekogram, "13.4.6");
         VERIFIED_BUILD.put(ClientType.Cherrygram, "13.4.6");
         VERIFIED_BUILD.put(ClientType.Nicegram, "1.67.1");

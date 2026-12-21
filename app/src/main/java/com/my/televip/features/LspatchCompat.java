@@ -78,21 +78,30 @@ public final class LspatchCompat {
         return Build.VERSION.SDK_INT >= 35;
     }
 
-    /**
-     * Shows or hides the companion launcher icon depending on whether LSPatch is detected on the
-     * device (either its manager package or a patched client).
-     */
-    public static void syncLauncherIcon(Context moduleContext) {
-        if (moduleContext == null) return;
+    /** Returns true when the OpenTeleVIP launcher icon is currently enabled in the app drawer. */
+    public static boolean isLauncherIconVisible(Context moduleContext) {
+        if (moduleContext == null) return true;
         try {
             PackageManager pm = moduleContext.getPackageManager();
-            boolean lspatchPresent = isPackageInstalled(pm, "org.lsposed.lspatch")
-                    || isPackageInstalled(pm, "io.github.jingmatrix.lspatch")
-                    || isLspatch(moduleContext);
             ComponentName alias = new ComponentName(
                     moduleContext.getPackageName(),
                     "com.my.televip.ui.LauncherAlias");
-            int target = lspatchPresent
+            int state = pm.getComponentEnabledSetting(alias);
+            return state != PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Shows or hides the OpenTeleVIP app drawer icon on user request. */
+    public static void setLauncherIconVisible(Context moduleContext, boolean visible) {
+        if (moduleContext == null) return;
+        try {
+            PackageManager pm = moduleContext.getPackageManager();
+            ComponentName alias = new ComponentName(
+                    moduleContext.getPackageName(),
+                    "com.my.televip.ui.LauncherAlias");
+            int target = visible
                     ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                     : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
             if (pm.getComponentEnabledSetting(alias) != target) {
@@ -100,6 +109,14 @@ public final class LspatchCompat {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * Kept for backwards compatibility; the launcher icon is now enabled by default and
+     * controlled by the user from CompanionActivity rather than auto-hidden under LSPosed/Vector.
+     */
+    public static void syncLauncherIcon(Context moduleContext) {
+        // No-op: user controls visibility via setLauncherIconVisible(...)
     }
 
     private static boolean isPackageInstalled(PackageManager pm, String pkg) {
