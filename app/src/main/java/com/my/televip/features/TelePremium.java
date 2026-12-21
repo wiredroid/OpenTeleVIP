@@ -94,9 +94,56 @@ public class TelePremium {
                                             }
                                         } catch (Throwable ignored) {
                                         }
+                                    } else if (name.contains("TL_messages_transcribeAudio")
+                                            && param.args.length > 1 && param.args[1] != null) {
+                                        final Object origDelegate = param.args[1];
+                                        Class<?> iface = origDelegate.getClass().getInterfaces().length > 0
+                                                ? origDelegate.getClass().getInterfaces()[0] : null;
+                                        if (iface != null) {
+                                            param.args[1] = java.lang.reflect.Proxy.newProxyInstance(
+                                                    iface.getClassLoader(), new Class<?>[]{iface}, (proxy, method, args) -> {
+                                                        if (args != null && args.length >= 2 && args[1] != null) {
+                                                            String err = String.valueOf(args[1]);
+                                                            try {
+                                                                Object t = args[1].getClass().getField("text").get(args[1]);
+                                                                if (t instanceof String) err = (String) t;
+                                                            } catch (Throwable ignored) {
+                                                            }
+                                                            if (err.contains("PREMIUM_ACCOUNT_REQUIRED")) {
+                                                                com.my.televip.application.AndroidUtilities.runOnUIThread(() -> {
+                                                                    android.content.Context ctx =
+                                                                            com.my.televip.settings.controller.SettingsController.currentContext();
+                                                                    if (ctx != null) {
+                                                                        android.widget.Toast.makeText(ctx,
+                                                                                "Voice-to-text requires a real Telegram Premium subscription",
+                                                                                android.widget.Toast.LENGTH_LONG).show();
+                                                                    }
+                                                                });
+                                                            }
+                                                        }
+                                                        return method.invoke(origDelegate, args);
+                                                    });
+                                        }
                                     }
                                 }
                             }));
+            // Keep colored folder tags enabled locally when Local Telegram Premium is ON.
+            Class<?> mcCls = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
+            if (mcCls != null) {
+                for (java.lang.reflect.Method m : mcCls.getDeclaredMethods()) {
+                    String n = m.getName();
+                    if ("isFolderTagsEnabled".equals(n) && m.getReturnType() == boolean.class) {
+                        HMethod.hookMethod(m, new AbstractMethodHook() {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (ConfigManager.telegramPremium != null && ConfigManager.telegramPremium.isEnable()) {
+                                    param.setResult(true);
+                                }
+                            }
+                        });
+                    }
+                }
+            }
         } catch (Throwable t) {
             Logger.e(t);
         }

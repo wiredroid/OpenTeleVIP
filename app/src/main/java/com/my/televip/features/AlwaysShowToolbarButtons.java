@@ -50,6 +50,38 @@ public final class AlwaysShowToolbarButtons {
                     }
                 });
             }
+            // Nekogram drops a search tab so hardcoded tab index opens Links instead of Downloads.
+            if (com.my.televip.ClientChecker.check(com.my.televip.ClientChecker.ClientType.Nekogram)) {
+                Class<?> searchPager = XReflect.findClassIfExists(
+                        "org.telegram.ui.Components.SearchViewPager", Utils.classLoader);
+                if (searchPager != null) {
+                    Method openDownloads = XReflect.findMethodExactIfExists(searchPager, "openDownloadsTab", boolean.class);
+                    if (openDownloads != null) {
+                        HMethod.hookMethod(openDownloads, new AbstractMethodHook() {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                try {
+                                    Method scrollTo = XReflect.findMethodExactIfExists(searchPager, "scrollToPosition", int.class);
+                                    Field tabsF = searchPager.getDeclaredField("viewPages");
+                                    tabsF.setAccessible(true);
+                                    Object pagesObj = tabsF.get(param.thisObject);
+                                    if (scrollTo != null && pagesObj instanceof View[]) {
+                                        View[] pages = (View[]) pagesObj;
+                                        for (int i = 0; i < pages.length; i++) {
+                                            if (pages[i] != null && String.valueOf(pages[i].getTag()).toLowerCase().contains("download")) {
+                                                scrollTo.invoke(param.thisObject, i);
+                                                param.setResult(null);
+                                                return;
+                                            }
+                                        }
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        });
+                    }
+                }
+            }
         } catch (Throwable t) {
             Logger.e(t);
         }

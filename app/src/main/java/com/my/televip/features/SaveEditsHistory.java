@@ -238,9 +238,105 @@ public class SaveEditsHistory {
                                 }
                             });
                 }
+
+                // Capture group/offline edits inside MessagesController#processUpdateArray
+                Class<?> mcClass = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
+                if (mcClass != null) {
+                    for (Method m : mcClass.getDeclaredMethods()) {
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 5 && p[0] == ArrayList.class && p[1] == ArrayList.class
+                                && p[2] == ArrayList.class && p[3] == boolean.class && p[4] == int.class) {
+                            HMethod.hookMethod(m, new AbstractMethodHook() {
+                                @Override
+                                protected void beforeMethod(MethodHookParam param) {
+                                    if (!enabled()) return;
+                                    try {
+                                        ArrayList<?> updates = (ArrayList<?>) param.args[0];
+                                        if (updates == null || updates.isEmpty()) return;
+                                        for (Object u : updates) {
+                                            if (u == null) continue;
+                                            String n = u.getClass().getSimpleName();
+                                            if (!n.contains("TL_updateEditMessage") && !n.contains("TL_updateEditChannelMessage")) continue;
+                                            Object msgObj = u.getClass().getField("message").get(u);
+                                            if (msgObj == null) continue;
+                                            TLRPC.Message msg = new TLRPC.Message(msgObj);
+                                            long dialogId = getDialogId(msg);
+                                            int msgId = msg.getID();
+                                            if (dialogId == 0 || msgId <= 0) continue;
+                                            Object mcObj = param.thisObject;
+                                            long clientUserId = new BaseController(mcObj).getUserConfig().getClientUserId();
+                                            MessagesStorage ms = new com.my.televip.virtuals.messenger.MessagesController(mcObj).getMessagesStorage();
+                                            if (ms != null) {
+                                                ms.getStorageQueue().postRunnable(() -> saveSingleOldText(ms, clientUserId, dialogId, msgId, msg.getMessage()));
+                                            }
+                                        }
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                            });
+                            break;
+                        }
+                    }
+                }
+
+                // Capture edits the user makes to their own outgoing messages
+                Class<?> smhClass = XReflect.findClassIfExists("org.telegram.messenger.SendMessagesHelper", com.my.televip.utils.Utils.classLoader);
+                if (smhClass != null) {
+                    for (Method m : smhClass.getDeclaredMethods()) {
+                        if (!"editMessage".equals(m.getName())) continue;
+                        HMethod.hookMethod(m, new AbstractMethodHook() {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (!enabled() || param.args == null) return;
+                                try {
+                                    Class<?> moClass = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
+                                    for (Object arg : param.args) {
+                                        if (arg != null && moClass != null && moClass.isInstance(arg)) {
+                                            MessageObject mo = new MessageObject(arg);
+                                            TLRPC.Message owner = mo.getMessageOwner();
+                                            if (owner != null && owner.getID() > 0 && owner.getMessage() != null) {
+                                                long dialogId = getDialogId(owner);
+                                                long clientUserId = new BaseController(param.thisObject).getUserConfig().getClientUserId();
+                                                if (dialogId != 0) {
+                                                    messageDatabase.addMessage(clientUserId, dialogId, owner.getID(), owner.getMessage());
+                                                }
+                                            }
+                                            break;
+                                        }
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        });
+                    }
+                }
             }
         } catch (Throwable t) {
             Logger.e(t);
+        }
+    }
+
+    /** Keeps the stored text of a single edited message when its text changed. */
+    private static void saveSingleOldText(MessagesStorage messagesStorage, long clientUserId,
+                                          long dialogId, int msgId, String newText) {
+        if (newText == null || messageDatabase == null) return;
+        SQLiteCursor cursor = null;
+        try {
+            SQLiteDatabase sqLiteDatabase = messagesStorage.getDatabase();
+            cursor = sqLiteDatabase.queryFinalized(String.format(Locale.US,
+                    "SELECT data FROM messages_v2 WHERE mid = %d AND uid = %d", msgId, dialogId), new Object[]{});
+            if (!cursor.next()) return;
+            NativeByteBuffer data = cursor.byteBufferValue(0);
+            if (data.nativeByteBuffer == null) return;
+            TLRPC.Message oldMessage = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+            if (oldMessage != null) oldMessage.readAttachPath(data, clientUserId);
+            data.reuse();
+            if (oldMessage != null && oldMessage.getMessage() != null && !oldMessage.getMessage().equals(newText)) {
+                messageDatabase.addMessage(clientUserId, dialogId, msgId, oldMessage.getMessage());
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cursor != null) cursor.dispose();
         }
     }
 

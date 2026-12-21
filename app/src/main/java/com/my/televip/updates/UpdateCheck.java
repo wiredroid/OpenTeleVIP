@@ -104,6 +104,7 @@ public final class UpdateCheck {
     public static void init(SettingsController settingsController) {
         AndroidUtilities.runOnUIThread(() -> {
             try {
+                if (checkRestartNeeded(settingsController.getContext())) return;
                 if (!ConfigPreferences.getBoolean(Keys.CheckForUpdates, true)) return;
                 if (endpoint().isEmpty()) return;
                 int freq = frequency();
@@ -175,27 +176,91 @@ public final class UpdateCheck {
         });
     }
 
+    /** Detects when a newer OpenTeleVIP APK is installed on disk while an older one is loaded. */
+    private static boolean checkRestartNeeded(Context context) {
+        if (!(context instanceof Activity)) return false;
+        Activity activity = (Activity) context;
+        if (activity.isFinishing() || activity.isDestroyed()) return false;
+        try {
+            android.content.pm.PackageInfo pi = context.getPackageManager()
+                    .getPackageInfo(BuildConfig.APPLICATION_ID, 0);
+            long installedCode = com.my.televip.utils.Utils.versionCode(pi);
+            if (installedCode > BuildConfig.VERSION_CODE) {
+                AlertDialog d = new AlertDialog(activity);
+                d.setTitle("OpenTeleVIP updated");
+                d.setMessage("Version " + pi.versionName + " is installed, but " + installedVersion()
+                        + " is still running. Restart Telegram to load the update.");
+                d.setPositiveButton(Translator.get(Keys.RestartApp), AlertDialog.click(() -> {
+                    Intent intent = activity.getPackageManager().getLaunchIntentForPackage(com.my.televip.utils.Utils.pkgName);
+                    if (intent != null) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                        activity.startActivity(intent);
+                    }
+                    activity.finishAffinity();
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                }));
+                d.setNegativeButton(Translator.get(Keys.UpdateLater), null);
+                Translator.withTextDirection(d::show);
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** Pure helper: extracts the latest version string from the first `## X.Y.Z` heading in CHANGELOG.md. */
+    public static String parseVersionFromChangelog(String markdown) {
+        if (markdown == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^##\\s+v?(\\d+\\.\\d+(?:\\.\\d+)?)", java.util.regex.Pattern.MULTILINE)
+                .matcher(markdown);
+        return m.find() ? m.group(1) : null;
+    }
+
     private static Release latest() throws Exception {
         String urlStr = endpoint();
         if (urlStr.isEmpty() || !urlStr.startsWith("https://")) return null;
-        HttpsURLConnection connection = (HttpsURLConnection) new URL(urlStr)
+        try {
+            HttpsURLConnection connection = (HttpsURLConnection) new URL(urlStr)
+                    .openConnection(com.my.televip.utils.ProxyHelper.telegramProxy());
+            try {
+                connection.setConnectTimeout(TIMEOUT);
+                connection.setReadTimeout(TIMEOUT);
+                connection.setUseCaches(false);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("Accept", "application/vnd.github+json");
+                connection.setRequestProperty("User-Agent", "OpenTeleVIP");
+                if (connection.getResponseCode() == 200) {
+                    JSONObject json = new JSONObject(read(connection.getInputStream()));
+                    if (!json.optBoolean("draft") && !json.optBoolean("prerelease")) {
+                        String tag = json.optString("tag_name", "");
+                        String url = json.optString("html_url", "");
+                        if (!tag.isEmpty() && !url.isEmpty() && url.startsWith("https://")) {
+                            return new Release(tag, url, json.optString("body", ""));
+                        }
+                    }
+                }
+            } finally {
+                connection.disconnect();
+            }
+        } catch (Throwable primaryFailed) {
+            Logger.w("Primary update check failed, trying jsDelivr mirror: " + primaryFailed);
+        }
+        // Fallback mirror via jsDelivr for regions where api.github.com is blocked.
+        HttpsURLConnection fallback = (HttpsURLConnection) new URL(
+                "https://cdn.jsdelivr.net/gh/wiredroid/OpenTeleVIP@main/CHANGELOG.md")
                 .openConnection(com.my.televip.utils.ProxyHelper.telegramProxy());
         try {
-            connection.setConnectTimeout(TIMEOUT);
-            connection.setReadTimeout(TIMEOUT);
-            connection.setUseCaches(false);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("Accept", "application/vnd.github+json");
-            connection.setRequestProperty("User-Agent", "OpenTeleVIP");
-            if (connection.getResponseCode() != 200) return null;
-            JSONObject json = new JSONObject(read(connection.getInputStream()));
-            if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null;
-            String tag = json.optString("tag_name", "");
-            String url = json.optString("html_url", "");
-            if (tag.isEmpty() || url.isEmpty() || !url.startsWith("https://")) return null;
-            return new Release(tag, url, json.optString("body", ""));
+            fallback.setConnectTimeout(TIMEOUT);
+            fallback.setReadTimeout(TIMEOUT);
+            fallback.setUseCaches(false);
+            fallback.setRequestProperty("User-Agent", "OpenTeleVIP");
+            if (fallback.getResponseCode() != 200) return null;
+            String ver = parseVersionFromChangelog(read(fallback.getInputStream()));
+            if (ver == null || ver.isEmpty()) return null;
+            return new Release("v" + ver, "https://github.com/wiredroid/OpenTeleVIP/releases/latest", "");
         } finally {
-            connection.disconnect();
+            fallback.disconnect();
         }
     }
 

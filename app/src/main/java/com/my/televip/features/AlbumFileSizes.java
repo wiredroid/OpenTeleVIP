@@ -103,6 +103,11 @@ public final class AlbumFileSizes {
                         float top = imgY + AndroidUtilities.dp(6);
                         float right = left + textW + padX * 2;
                         float bottom = top + TEXT_PAINT.getTextSize() + padY * 2;
+                        // Avoid overlapping Telegram's bottom time/ID line on narrow album photos.
+                        if (bottom > imgY + imgH - AndroidUtilities.dp(22)) {
+                            top = imgY + AndroidUtilities.dp(2);
+                            bottom = top + TEXT_PAINT.getTextSize() + padY * 2;
+                        }
                         if (right > imgX + imgW || bottom > imgY + imgH) return;
                         TEMP_RECT.set(left, top, right, bottom);
                         canvas.drawRoundRect(TEMP_RECT,

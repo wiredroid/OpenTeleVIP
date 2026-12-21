@@ -131,6 +131,21 @@ public final class ChatTranslate {
                     }
                 });
             }
+
+            // Swallow unexpected translation failures so sheets never crash on non-Premium accounts.
+            for (Method m : tc.getDeclaredMethods()) {
+                if ("processTranslation".equals(m.getName()) || "pushToTranslate".equals(m.getName())) {
+                    HMethod.hookMethod(m, new AbstractMethodHook() {
+                        @Override
+                        protected void afterMethod(MethodHookParam param) {
+                            if (param.getThrowable() != null) {
+                                Logger.w("ChatTranslate swallowed error in " + m.getName() + ": " + param.getThrowable());
+                                param.setResult(null);
+                            }
+                        }
+                    });
+                }
+            }
         } catch (Throwable t) {
             Logger.e(t);
         }

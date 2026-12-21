@@ -69,6 +69,65 @@ public final class SecretMediaButtons {
     private static final int RETRIES = 15;
     private static final int RETRY_MS = 100;
 
+    private static volatile boolean voiceHooked = false;
+
+    /**
+     * Renames "Delete and Close" to "Close" while Prevent media is enabled, and offers Save for
+     * view-once voice &amp; round-video messages played in Telegram's inline mini player.
+     */
+    public static void initVoiceAndRoundVideo() {
+        if (voiceHooked) return;
+        voiceHooked = true;
+        try {
+            com.my.televip.hooks.HMethod.hookMethod(TextView.class, "setText",
+                    CharSequence.class, TextView.BufferType.class,
+                    new com.my.televip.base.AbstractMethodHook() {
+                        @Override
+                        protected void beforeMethod(MethodHookParam param) {
+                            if (ConfigManager.preventMedia == null || !ConfigManager.preventMedia.isEnable()) return;
+                            CharSequence cs = (CharSequence) param.args[0];
+                            if (cs != null && "delete and close".equalsIgnoreCase(cs.toString().trim())) {
+                                param.args[0] = "Close";
+                            }
+                        }
+                    });
+        } catch (Throwable t) {
+            Logger.e(t);
+        }
+        try {
+            Class<?> mc = XReflect.findClassIfExists("org.telegram.messenger.MediaController", com.my.televip.utils.Utils.classLoader);
+            Class<?> moCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
+            if (mc != null && moCls != null) {
+                java.lang.reflect.Method play = XReflect.findMethodExactIfExists(mc, "playMessage", moCls);
+                if (play != null) {
+                    com.my.televip.hooks.HMethod.hookMethod(play, new com.my.televip.base.AbstractMethodHook() {
+                        @Override
+                        protected void afterMethod(MethodHookParam param) {
+                            boolean prevent = ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable();
+                            boolean saveOn = ConfigManager.secretMediaSave != null && ConfigManager.secretMediaSave.isEnable();
+                            if (!prevent && !saveOn) return;
+                            if (param.args[0] == null) return;
+                            try {
+                                TLRPC.Message owner = new MessageObject(param.args[0]).getMessageOwner();
+                                if (owner == null || owner.message == null) return;
+                                int ttl = owner.message.getClass().getField("ttl").getInt(owner.message);
+                                if (ttl == Integer.MAX_VALUE || ttl > 0) {
+                                    Context ctx = com.my.televip.settings.controller.SettingsController.currentContext();
+                                    if (ctx != null) {
+                                        showFor(param.args[0], ttl);
+                                    }
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+                }
+            }
+        } catch (Throwable t) {
+            Logger.e(t);
+        }
+    }
+
     /**
      * A viewer is opening {@code messageObject}; {@code ttl} is its timer, read before anything
      * cleared it. Attaches once the viewer is on screen.

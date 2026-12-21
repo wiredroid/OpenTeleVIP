@@ -104,4 +104,34 @@ public class RegressionHardeningTest {
         assertNotNull(p2);
         assertTrue(p2.dark);
     }
+
+    @Test
+    public void updateCheckParsesVersionFromChangelog() {
+        assertEquals("2.2.1", UpdateCheck.parseVersionFromChangelog("# Changelog\n\n## 2.2.1 (Notes)\n- Fix\n\n## 2.2.0\n"));
+        assertEquals("2.3.0", UpdateCheck.parseVersionFromChangelog("## v2.3.0 - Release\n"));
+        assertEquals(null, UpdateCheck.parseVersionFromChangelog("No version heading here"));
+    }
+
+    @Test
+    public void builtinAdRulesLoad250PlusWithoutFalsePositives() throws Exception {
+        java.io.InputStream is = getClass().getClassLoader().getResourceAsStream("adblock/builtin_rules.txt");
+        assertNotNull(is);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = is.read(buf)) != -1) out.write(buf, 0, n);
+        is.close();
+        String text = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        com.my.televip.features.AdFilterEngine engine = new com.my.televip.features.AdFilterEngine();
+        engine.setRules(com.my.televip.features.AdFilterEngine.parseLines(text));
+        assertTrue("Expected >= 250 built-in rules, got " + engine.ruleCount(), engine.ruleCount() >= 250);
+        // Positive matches across languages
+        assertTrue(engine.matches("Claim free airdrop now!", null, null));
+        assertTrue(engine.matches("免费领取airdrop", null, null));
+        assertTrue(engine.matches("заработок без вложений", null, null));
+        // Zero false positives on ordinary chat messages
+        assertFalse(engine.matches("hello friend how are you", null, null));
+        assertFalse(engine.matches("let's meet at 5pm for coffee", null, null));
+        assertFalse(engine.matches("did you finish the homework?", null, null));
+    }
 }

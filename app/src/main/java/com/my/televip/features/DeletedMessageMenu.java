@@ -66,8 +66,47 @@ public final class DeletedMessageMenu {
                         }
                     });
             guardTranslateController();
+            hideReactionBarOnDeleted();
         } catch (Throwable t) {
             Logger.e(t);
+        }
+    }
+
+    /** Hides the reaction bar on kept deleted messages because reactions require the server. */
+    private static void hideReactionBarOnDeleted() {
+        try {
+            Class<?> rcl = com.my.televip.reflect.XReflect.findClassIfExists(
+                    "org.telegram.ui.Components.ReactionsContainerLayout", com.my.televip.utils.Utils.classLoader);
+            Class<?> moCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
+            if (rcl == null || moCls == null) return;
+            java.lang.reflect.Method setMsg = com.my.televip.reflect.XReflect.findMethodExactIfExists(
+                    rcl, "setMessage", moCls, ClassLoad.getClass(ClassNames.TLRPC_CHAT), boolean.class);
+            if (setMsg == null) {
+                for (java.lang.reflect.Method m : rcl.getDeclaredMethods()) {
+                    if ("setMessage".equals(m.getName()) && m.getParameterCount() >= 1
+                            && m.getParameterTypes()[0] == moCls) {
+                        setMsg = m;
+                        break;
+                    }
+                }
+            }
+            if (setMsg != null) {
+                HMethod.hookMethod(setMsg, new AbstractMethodHook() {
+                    @Override
+                    protected void afterMethod(MethodHookParam param) {
+                        if (!(param.thisObject instanceof android.view.View) || param.args[0] == null) return;
+                        try {
+                            MessageObject mo = new MessageObject(param.args[0]);
+                            if (mo.getMessageOwner() != null
+                                    && (mo.getMessageOwner().getFlags() & ShowDeletedMessages.FLAG_DELETED) != 0) {
+                                ((android.view.View) param.thisObject).setVisibility(android.view.View.GONE);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
         }
     }
 

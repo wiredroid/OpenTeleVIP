@@ -398,6 +398,8 @@ public class ConfigManager {
             runSafely(com.my.televip.features.AlwaysShowToolbarButtons::init);
             runSafely(com.my.televip.features.HideLanguageSuggestion::apply);
             runSafely(com.my.televip.features.TelegramLiquidGlass::init);
+            runSafely(com.my.televip.features.ClientUpdateCompatCheck::init);
+            runSafely(com.my.televip.features.SecretMediaButtons::initVoiceAndRoundVideo);
 
             if (ClientChecker.check(ClientChecker.ClientType.Telegraph)) runSafely(Telegraph::removeAd);
 

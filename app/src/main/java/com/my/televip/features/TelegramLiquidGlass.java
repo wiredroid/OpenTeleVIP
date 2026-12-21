@@ -123,6 +123,101 @@ public final class TelegramLiquidGlass {
                     });
                 }
             }
+
+            // Glass Message Bubbles: translucent bubble fill while keeping text/media opaque.
+            for (String clsName : new String[]{
+                    "org.telegram.ui.ActionBar.MessageDrawable",
+                    "org.telegram.ui.ActionBar.Theme$MessageDrawable"}) {
+                Class<?> md = XReflect.findClassIfExists(clsName, Utils.classLoader);
+                if (md == null) continue;
+                Method draw = XReflect.findMethodExactIfExists(md, "draw", android.graphics.Canvas.class);
+                if (draw != null) {
+                    HMethod.hookMethod(draw, new AbstractMethodHook() {
+                        private final ThreadLocal<Integer> savedAlpha = new ThreadLocal<>();
+
+                        @Override
+                        protected void beforeMethod(MethodHookParam param) {
+                            if (!isEnabled() || !ConfigPreferences.getBoolean(PREF_GLASS_BUBBLES, false)) return;
+                            try {
+                                java.lang.reflect.Method gp = XReflect.findMethodExactIfExists(md, "getPaint");
+                                if (gp == null) return;
+                                Object paintObj = gp.invoke(param.thisObject);
+                                if (paintObj instanceof android.graphics.Paint) {
+                                    android.graphics.Paint p = (android.graphics.Paint) paintObj;
+                                    savedAlpha.set(p.getAlpha());
+                                    int target = 135 + Math.round((glassLook() / 100f) * 85f);
+                                    p.setAlpha(Math.min(p.getAlpha(), target));
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+
+                        @Override
+                        protected void afterMethod(MethodHookParam param) {
+                            Integer prev = savedAlpha.get();
+                            if (prev == null) return;
+                            savedAlpha.remove();
+                            try {
+                                java.lang.reflect.Method gp = XReflect.findMethodExactIfExists(md, "getPaint");
+                                if (gp == null) return;
+                                Object paintObj = gp.invoke(param.thisObject);
+                                if (paintObj instanceof android.graphics.Paint) {
+                                    ((android.graphics.Paint) paintObj).setAlpha(prev);
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Sharp Wallpaper in glass: reduce blur wash when SharpWallpaperGlass is ON.
+            Class<?> srcNode = XReflect.findClassIfExists(
+                    "org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode", Utils.classLoader);
+            if (srcNode != null) {
+                for (Method m : srcNode.getDeclaredMethods()) {
+                    if ("setBlurRadius".equals(m.getName()) && m.getParameterCount() == 1
+                            && m.getParameterTypes()[0] == float.class) {
+                        HMethod.hookMethod(m, new AbstractMethodHook() {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (!isEnabled()) return;
+                                if (ConfigPreferences.getBoolean(PREF_SHARP_WALLPAPER, false)) {
+                                    param.args[0] = ((float) param.args[0]) * (0.25f + (glassLook() / 100f) * 0.75f);
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+
+            // Preload Profile tab while idle on MainTabsActivity.
+            Class<?> mainTabs = XReflect.findClassIfExists("org.telegram.ui.MainTabsActivity", Utils.classLoader);
+            if (mainTabs != null) {
+                Method cv = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
+                if (cv != null) {
+                    HMethod.hookMethod(cv, new AbstractMethodHook() {
+                        @Override
+                        protected void afterMethod(MethodHookParam param) {
+                            if (!ConfigPreferences.getBoolean(PREF_PRELOAD_PROFILE, false)) return;
+                            try {
+                                android.os.Looper.myQueue().addIdleHandler(() -> {
+                                    try {
+                                        Method preload = XReflect.findMethodExactIfExists(mainTabs, "preloadProfile");
+                                        if (preload != null) {
+                                            preload.setAccessible(true);
+                                            preload.invoke(param.thisObject);
+                                        }
+                                    } catch (Throwable ignored) {
+                                    }
+                                    return false;
+                                });
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+                }
+            }
         } catch (Throwable t) {
             Logger.e(t);
         }

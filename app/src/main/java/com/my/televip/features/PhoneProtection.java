@@ -131,21 +131,44 @@ public final class PhoneProtection {
                                     if (phone != null && containsPhoneNumber(text, phone)) {
                                         param.setResult(null);
                                         promptSendConfirm(param.thisObject, param.args.clone(),
-                                                "This message appears to contain your phone number. Send it anyway?");
+                                                "This message appears to contain your phone number. Send it anyway?",
+                                                text);
                                     }
                                 } else if (name.contains("TL_contacts_addContact")) {
                                     boolean sharePhone = readBooleanField(req, "add_phone_privacy_exception");
                                     if (sharePhone) {
                                         param.setResult(null);
                                         promptSendConfirm(param.thisObject, param.args.clone(),
-                                                "Adding this contact will share your phone number with them. Continue?");
+                                                "Adding this contact will share your phone number with them. Continue?",
+                                                null);
                                     }
+                                } else if (name.contains("TL_messages_sendMedia")) {
+                                    try {
+                                        Object media = req.getClass().getField("media").get(req);
+                                        if (media != null && media.getClass().getSimpleName().contains("TL_inputMediaContact")) {
+                                            String sharedPhone = readStringField(media, "phone_number");
+                                            String myPhone = currentPhone();
+                                            if (myPhone != null && containsPhoneNumber(sharedPhone, myPhone)) {
+                                                param.setResult(null);
+                                                promptSendConfirm(param.thisObject, param.args.clone(),
+                                                        "This contact card shares your phone number. Send it anyway?",
+                                                        null);
+                                            }
+                                        }
+                                    } catch (Throwable ignored) {
+                                    }
+                                } else if (name.contains("TL_contacts_acceptContact")
+                                        || name.contains("TL_messages_sendBotRequestedPeer")) {
+                                    param.setResult(null);
+                                    promptSendConfirm(param.thisObject, param.args.clone(),
+                                            "This action may share your phone number. Continue?",
+                                            null);
                                 }
                             }
                         }));
     }
 
-    private static void promptSendConfirm(Object cmInstance, Object[] args, String msg) {
+    private static void promptSendConfirm(Object cmInstance, Object[] args, String msg, String cancelledText) {
         AndroidUtilities.runOnUIThread(() -> {
             try {
                 Context ctx = SettingsController.currentContext();
@@ -167,7 +190,19 @@ public final class PhoneProtection {
                         Logger.e(t);
                     }
                 }));
-                dialog.setNegativeButton("Don't send", null);
+                dialog.setNegativeButton("Don't send", cancelledText != null && !cancelledText.isEmpty()
+                        ? AlertDialog.click(() -> {
+                            try {
+                                android.content.ClipboardManager cm =
+                                        (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                                if (cm != null) {
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("OpenTeleVIP", cancelledText));
+                                }
+                                Toast.makeText(ctx, "Message copied — paste into the typing box to edit", Toast.LENGTH_LONG).show();
+                            } catch (Throwable ignored) {
+                            }
+                        })
+                        : null);
                 dialog.show();
             } catch (Throwable t) {
                 Logger.e(t);

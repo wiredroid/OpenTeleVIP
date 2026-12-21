@@ -110,6 +110,31 @@ public class AdBlock {
         }
         FILTER_ENGINE.clearBlockedGroups();
         FILTER_ENGINE.setRules(combined);
+        refreshOpenChats();
+    }
+
+    /** Notifies active Telegram chats to re-measure/redraw immediately when rules or toggle change. */
+    public static void refreshOpenChats() {
+        try {
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    Class<?> ncCls = ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER);
+                    if (ncCls == null) return;
+                    Method getInst = XReflect.findMethodExactIfExists(ncCls, "getInstance", int.class);
+                    Method post = XReflect.findMethodExactIfExists(ncCls, "postNotificationName", int.class, Object[].class);
+                    int eventId = ncCls.getField("updateInterfaces").getInt(null);
+                    if (getInst == null || post == null) return;
+                    for (int acc = 0; acc < 4; acc++) {
+                        Object nc = getInst.invoke(null, acc);
+                        if (nc != null) {
+                            post.invoke(nc, eventId, new Object[]{0});
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean isMessageBlocked(Object messageOwner) {
@@ -312,6 +337,37 @@ public class AdBlock {
                     }
                 }
             });
+        }
+
+        // Hide pinned-ad bar in FragmentContextView when pinned message matches ad rules.
+        try {
+            Class<?> fcv = XReflect.findClassIfExists("org.telegram.ui.Components.FragmentContextView",
+                    com.my.televip.utils.Utils.classLoader);
+            if (fcv != null) {
+                for (Method m : fcv.getDeclaredMethods()) {
+                    if (!"setMessageObject".equals(m.getName()) && !"updatePannel".equals(m.getName())
+                            && !"update".equals(m.getName())) continue;
+                    HMethod.hookMethod(m, new AbstractMethodHook() {
+                        @Override
+                        protected void afterMethod(MethodHookParam param) {
+                            if (!(param.thisObject instanceof android.view.View)) return;
+                            try {
+                                java.lang.reflect.Field mf = fcv.getDeclaredField("currentMessageObject");
+                                mf.setAccessible(true);
+                                Object moObj = mf.get(param.thisObject);
+                                if (moObj == null) return;
+                                com.my.televip.virtuals.messenger.MessageObject mo =
+                                        new com.my.televip.virtuals.messenger.MessageObject(moObj);
+                                if (mo.getMessageOwner() != null && isMessageBlocked(mo.getMessageOwner().message)) {
+                                    ((android.view.View) param.thisObject).setVisibility(android.view.View.GONE);
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 

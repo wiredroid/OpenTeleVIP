@@ -1,78 +1,295 @@
 # OpenTeleVIP Built-in Multi-Language Ad & Scam Rules (GPL-3.0)
-# One rule per line. Prefix with @ or t.me/ for exact username/channel matching.
-# Comments start with #. Max 5,000 rules total.
+# 11 languages: EN, ZH, RU, UK, AR, FA, HI, ES, PT, TR, ID.
+# Prefix with @ or t.me/ for exact username/channel matching. Max 5,000 rules.
 
-# English crypto/airdrop phishing & spam
+# === English (crypto, phishing, fake giveaways, fake Premium) ===
 free crypto giveaway
 guaranteed daily profit
 double your usdt
 double your btc
+double your eth
+double your ton
 claim free airdrop
+claim free usdt
+claim free stars
 telegram-premium-free
-t.me/free_stars_scam
-airdrop-claim.vip
 telegram-gift-claim
+airdrop-claim.vip
 connect wallet to claim
+verify wallet to receive
+ton-airdrop-claim
+stars-giveaway.vip
+free telegram premium 12 months
+telegram-gift-bonus
+t.me/free_stars_scam
+t.me/free_ton_airdrop
+t.me/usdt_doubler_bot
+t.me/crypto_signal_vip_100
+earn 500$ daily guaranteed
+risk-free crypto signals
+pump and dump vip group
+flash usdt sender
+cloned card shop
+cvv dumps shop
+buy verified kyc account
+drain wallet script
+seed phrase recovery service
+instant loan no kyc
+guaranteed 10x return
+copy trading guaranteed profit
+forex robot 100% win
+binary options guaranteed
+whatsapp spy hack tool
+instagram account recovery hack
+free nitro and premium generator
+telegram verification badge free
+account will be deleted verify now
+urgent security alert t.me
+telegram support verify your account
+click here to claim your reward
+congratulations you won usdt
+send 10 ton get 20 ton
+send 0.1 btc get 0.2 btc
+limited time crypto presale bonus
+official telegram airdrop claim
 
-# Chinese (简体/繁体) common ad & scam phrases
+# === Chinese (简体 / 繁体 common spam, black-market, gambling, ads) ===
 telegram会员代充
 电报会员代充
 飞机号出售
+飞机账号购买
+老号批发
 双向机器人代购
 引流推广
+精准引流
+全网引流
+协议号出售
+直登号出售
 兼职刷单
 日赚千元
+日入过万
+零成本赚钱
+在家赚钱兼职
+手机赚钱项目
 USDT跑分
+承兑跑分
+洗钱跑分
+四方支付通道
+代收代付通道
+免签支付接口
 担保交易群
+汇旺公群广告
+假U出售
+闪兑假USDT
+黑U便宜出
+U商代兑
+接码平台出售
+实名三件套
+代实名认证
+银行卡四件套
+对公账户出售
+黑客接单
+查档定位
+开盒社工库
+免费社工库查询
+盗号木马出售
+外挂辅助出售
+透视自瞄外挂
+棋牌源码出售
+包网搭建一条龙
+菠菜台子招商
+博彩代理返佣
+时时彩内部plan
+网赌回血上岸
+导师带单包赢
+内部稳赚计划
 免费领取airdrop
+TG星星代充低价
+电报飞机会员低价
+频道涨粉买量
+僵尸粉刷量
+群发软件出售
+拉人软件出售
+云控脚本出售
+TG广告位出租
+全行业推广接单
+色情资源群免费看
+同城约炮资源
+福利姬合集售卖
+办证刻章发票
+免税烟酒直邮
+高仿名表复刻
+假币出售货到付款
+t.me/tg_vip_free_gift
+t.me/usdt_paofen_vip
+t.me/feijihao_shop
+Telegram會員代充
+飛機號出售
+兼職刷單
+日賺千元
+擔保交易群
+引流推廣
+博彩代理
+外掛輔助出售
+免費領取airdrop
+查檔定位
 
-# Russian
+# === Russian (scam, crypto doublers, fake earnings, spam) ===
 заработок без вложений
 удвоение криптовалюты
 бесплатный telegram premium
 крипто сигналы 100%
 раскрутка счета
 гарантированная прибыль
+работа на дому без опыта
+легкий заработок в телеграм
+пассивный доход от 100$
+вложи 1000 получи 5000
+инвестиции с гарантией 100%
+бот для заработка usdt
+бесплатные звезды telegram
+подарок telegram premium
+аккаунт будет заблокирован подтвердите
+продажа верифицированных аккаунтов
+купить прогретые аккаунты tg
+пробив по номеру телефона
+накрутка подписчиков дешево
+рассылка по лс телеграм
+инвайтинг в чаты недорого
+обнал карт без верификации
+даркнет схема заработка
+договорные матчи 100%
+слив прогнозов бесплатно
+взлом аккаунта телеграм
+t.me/free_tg_premium_ru
+t.me/rasrutka_usdt_vip
 
-# Ukrainian
+# === Ukrainian ===
 заробіток без вкладень
 безкоштовний telegram premium
 крипто сигнали 100%
 подвоєння крипти
+робота онлайн без досвіду
+гарантований прибуток щодня
+безкоштовні зірки telegram
+накрутка підписників дешево
+розкрутка рахунку крипто
+легкі гроші в телеграм
+подарункова підписка telegram
+верифікація акаунту терміново
+інвестиції з гарантією
+договірні матчі 100%
 
-# Arabic
+# === Arabic ===
 ربح مضمون يوميا
 تفعيل تيليجرام بريميوم مجانا
 توزيع عملات رقمية مجانية
 مضاعفة الارباح
+ربح المال من الانترنت بدون راس مال
+اشارات كريبتو مضمونة 100%
+استثمار مضمون الربح
+شحن نجوم تيليجرام مجانا
+هكر حسابات تيليجرام
+بيع حسابات موثقة
+زيادة متابعين تيليجرام رخيص
+ادارة محافظ مضمونة
+تداول الي ارباح مضمونة
+وظائف اونلاين راتب يومي
+قروض فورية بدون ضمانات
+استرجاع الاموال المسروقة
+تعليم التداول بربح يومي
 
-# Persian
+# === Persian ===
 درآمد تضمینی روزانه
 تلگرام پرمیوم رایگان
 ایردراپ رایگان فوری
 دو برابر کردن سرمایه
+کسب درآمد دلاری رایگان
+سیگنال ارز دیجیتال تضمینی
+استخراج رایگان بیت کوین
+دریافت استارز رایگان تلگرام
+افزایش ممبر واقعی ارزان
+فروش اکانت تلگرام آماده
+کسب درآمد در منزل بدون سرمایه
+هک حساب تلگرام تضمینی
+شرط بندی با ضریب تضمینی
+سایت پیش بینی با بونوس رایگان
+مدیریت سرمایه با سود قطعی
+وام فوری بدون ضامن
+فروش فیلترشکن ارزان نامحدود
 
-# Hindi
+# === Hindi (Hinglish & Devanagari) ===
 ghar baithe paise kamaye
 guaranteed profit crypto
 free telegram premium claim
+daily earning bina investment
+double your money in 24 hours
+100% sure shot prediction
+color prediction hack trick
+telegram stars free claim
+ipl match fix report
+instant loan without documents
+घर बैठे पैसे कमाएं
+गारंटीड प्रॉफिट क्रिप्टो
+मुफ्त टेलीग्राम प्रीमियम
+बिना निवेश रोजाना कमाई
+डबल करें अपना पैसा 24 घंटे में
+फ्री एयरड्रॉप क्लेम करें
+पक्का सट्टा मटका नंबर
 
-# Spanish
+# === Spanish ===
 gana dinero rapido sin invertir
 criptomonedas gratis airdrop
 telegram premium gratis
+duplica tu dinero en 24 horas
+senales cripto 100% garantizadas
+estrellas telegram gratis
+inversion segura ganancia diaria
+trabajo desde casa sin experiencia paga diaria
+seguidores baratos telegram
+recuperar cuenta hackeada servicio
+prestamo inmediato sin buro
+apuestas deportivas seguras 100%
+reclama tu premio en usdt ahora
 
-# Portuguese
+# === Portuguese ===
 ganhe dinheiro rapido pix
 cripto gratis airdrop
 telegram premium gratis
+dobre seu dinheiro em 24 horas
+sinais cripto 100% garantidos
+estrelas telegram gratis
+renda extra garantida pelo celular
+investimento seguro lucro diario
+comprar seguidores telegram barato
+emprestimo facil sem consulta spc
+palpites certeiros apostas esportivas
+resgate seu premio usdt agora
 
-# Turkish
+# === Turkish ===
 garantili gunluk kazanc
 ucretsiz telegram premium
 bedava airdrop kazan
+yatirimsiz gunluk para kazan
+paranizi 24 saatte ikiye katlayin
+kesin tutan bahis kuponlari
+ucretsiz telegram yildiz kazan
+ucuz takipci satin al telegram
+garantili kripto sinyalleri
+evden calisarak gunluk kazanc
+aninda kredi kefilsiz sartsiz
 
-# Indonesian
+# === Indonesian ===
 cuan harian dijamin
 telegram premium gratis
 airdrop gratis langsung cair
+gandakan uang dalam 24 jam
+sinyal kripto 100% akurat
+kerja online tanpa modal
+claim stars telegram gratis
+pinjol langsung cair tanpa ktp
+slot gacor maxwin pasti jp
+bocoran slot hari ini 100%
+jasa suntik followers telegram murah
+transfer saldo dana gratis klaim sekarang
+investasi bodong anti rugi profit tetap

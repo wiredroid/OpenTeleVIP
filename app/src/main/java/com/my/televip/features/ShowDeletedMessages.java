@@ -104,6 +104,7 @@ public class ShowDeletedMessages {
                                             }
 
                                             markMessagesDeletedForController(messagesController.getMessagesStorage(), -channelMessages.getChannelID(), channelMessages.getMessages());
+                                            unpinIfDeleted(messagesController.getMessagesController(), -channelMessages.getChannelID(), channelMessages.getMessages());
                                         }
 
                                         if (updateDeleteMessages) {
@@ -135,6 +136,23 @@ public class ShowDeletedMessages {
 
         } catch (Throwable e){
             Logger.e(e);
+        }
+    }
+
+    /** Clears pinned_msg_id on a chat if its pinned message was deleted so the pinned bar moves on. */
+    private static void unpinIfDeleted(Object mcObj, long dialogId, ArrayList<Integer> deletedIds) {
+        if (mcObj == null || deletedIds == null || deletedIds.isEmpty() || dialogId >= 0) return;
+        try {
+            Method getChatFull = XReflect.findMethodExactIfExists(mcObj.getClass(), "getChatFull", long.class);
+            if (getChatFull == null) return;
+            Object info = getChatFull.invoke(mcObj, -dialogId);
+            if (info == null) return;
+            java.lang.reflect.Field pf = info.getClass().getField("pinned_msg_id");
+            int pinnedId = pf.getInt(info);
+            if (pinnedId > 0 && deletedIds.contains(pinnedId)) {
+                pf.setInt(info, 0);
+            }
+        } catch (Throwable ignored) {
         }
     }
 

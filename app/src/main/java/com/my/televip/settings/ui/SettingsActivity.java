@@ -177,6 +177,12 @@ public class SettingsActivity {
             }
         }
         int accent = ConfigPreferences.getInt(ThemeEngine.PREF_ACCENT_COLOR);
+        if (ConfigPreferences.getBoolean("UseWallpaperAccent", false) && android.os.Build.VERSION.SDK_INT >= 31) {
+            try {
+                accent = context.getColor(android.R.color.system_accent1_500);
+            } catch (Throwable ignored) {
+            }
+        }
         int style = Math.max(0, Math.min(ThemeEngine.STYLE_NAMES.length - 1,
                 ConfigPreferences.getInt(ThemeEngine.PREF_COLOR_STYLE)));
         palette = ThemeEngine.build(mode, accent, style, mode == ThemeEngine.MODE_TELEGRAM ? tgDark : sysDark);
@@ -227,6 +233,7 @@ public class SettingsActivity {
         search.setSingleLine(true);
         search.setPadding(dp(14), dp(9), dp(14), dp(9));
         search.setText(searchQuery);
+        if (!searchQuery.isEmpty()) search.setSelection(searchQuery.length());
         search.setBackground(roundBox(palette.card, palette.cardStroke, dp(14)));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -635,31 +642,105 @@ public class SettingsActivity {
     }
 
     private void showAccentPicker(SettingsController controller) {
-        String[] names = {"Cyan", "Indigo", "Violet", "Pink", "Red", "Orange", "Amber", "Yellow", "Lime", "Green", "Emerald", "Teal", "Sky", "Blue", "Slate", "Custom Hex (#RRGGBB)…"};
+        String[] names = {
+                "Wallpaper (Material You)",
+                "Cyan", "Indigo", "Violet", "Pink", "Red", "Orange", "Amber",
+                "Yellow", "Lime", "Green", "Emerald", "Teal", "Sky", "Blue", "Slate",
+                "Custom Color (HSB / Hex)…"
+        };
         dialogBuilder()
                 .setTitle("Accent Colour")
                 .setItems(names, (d, which) -> {
-                    if (which == ThemeEngine.ACCENT_SWATCHES.length) {
-                        EditText hex = new EditText(context);
-                        hex.setHint("#0EA5E9");
-                        dialogBuilder()
-                                .setTitle("Custom Accent Hex")
-                                .setView(hex)
-                                .setPositiveButton(Translator.get(Keys.Save), (dd, w) -> {
-                                    try {
-                                        int parsed = Color.parseColor(hex.getText().toString().trim());
-                                        ConfigPreferences.putInt(ThemeEngine.PREF_ACCENT_COLOR, parsed);
-                                        controller.refresh();
-                                    } catch (Throwable ignored) {
-                                        Toast.makeText(context, "Invalid hex color", Toast.LENGTH_SHORT).show();
-                                    }
-                                })
-                                .setNegativeButton(Translator.get(Keys.Cancel), null).show();
+                    if (which == 0) {
+                        ConfigPreferences.putBoolean("UseWallpaperAccent", true);
+                        controller.refresh();
                         return;
                     }
-                    ConfigPreferences.putInt(ThemeEngine.PREF_ACCENT_COLOR, ThemeEngine.ACCENT_SWATCHES[which]);
+                    int swatchIdx = which - 1;
+                    if (swatchIdx == ThemeEngine.ACCENT_SWATCHES.length) {
+                        showCustomColorDialog(controller);
+                        return;
+                    }
+                    ConfigPreferences.putBoolean("UseWallpaperAccent", false);
+                    ConfigPreferences.putInt(ThemeEngine.PREF_ACCENT_COLOR, ThemeEngine.ACCENT_SWATCHES[swatchIdx]);
                     controller.refresh();
                 }).show();
+    }
+
+    private void showCustomColorDialog(SettingsController controller) {
+        int initial = ConfigPreferences.getInt(ThemeEngine.PREF_ACCENT_COLOR);
+        if (initial == 0) initial = ThemeEngine.ACCENT_SWATCHES[0];
+        final float[] hsv = new float[3];
+        Color.colorToHSV(initial, hsv);
+
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), dp(8));
+
+        View preview = new View(context);
+        preview.setBackgroundColor(initial);
+        box.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+
+        EditText hex = new EditText(context);
+        hex.setHint("#0EA5E9");
+        hex.setText(String.format(Locale.US, "#%06X", (0xFFFFFF & initial)));
+        box.addView(hex);
+
+        TextView hLabel = makeText("Hue: " + Math.round(hsv[0]), 12, palette.textSecondary, false);
+        SeekBar hBar = new SeekBar(context);
+        hBar.setMax(360);
+        hBar.setProgress(Math.round(hsv[0]));
+        box.addView(hLabel);
+        box.addView(hBar);
+
+        TextView sLabel = makeText("Saturation: " + Math.round(hsv[1] * 100) + "%", 12, palette.textSecondary, false);
+        SeekBar sBar = new SeekBar(context);
+        sBar.setMax(100);
+        sBar.setProgress(Math.round(hsv[1] * 100));
+        box.addView(sLabel);
+        box.addView(sBar);
+
+        TextView vLabel = makeText("Brightness: " + Math.round(hsv[2] * 100) + "%", 12, palette.textSecondary, false);
+        SeekBar vBar = new SeekBar(context);
+        vBar.setMax(100);
+        vBar.setProgress(Math.round(hsv[2] * 100));
+        box.addView(vLabel);
+        box.addView(vBar);
+
+        SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                hsv[0] = hBar.getProgress();
+                hsv[1] = sBar.getProgress() / 100f;
+                hsv[2] = vBar.getProgress() / 100f;
+                int c = Color.HSVToColor(hsv);
+                preview.setBackgroundColor(c);
+                hex.setText(String.format(Locale.US, "#%06X", (0xFFFFFF & c)));
+                hLabel.setText("Hue: " + Math.round(hsv[0]));
+                sLabel.setText("Saturation: " + Math.round(hsv[1] * 100) + "%");
+                vLabel.setText("Brightness: " + Math.round(hsv[2] * 100) + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        };
+        hBar.setOnSeekBarChangeListener(listener);
+        sBar.setOnSeekBarChangeListener(listener);
+        vBar.setOnSeekBarChangeListener(listener);
+
+        dialogBuilder()
+                .setTitle("Custom Accent Color")
+                .setView(box)
+                .setPositiveButton(Translator.get(Keys.Save), (dd, w) -> {
+                    try {
+                        int parsed = Color.parseColor(hex.getText().toString().trim());
+                        ConfigPreferences.putBoolean("UseWallpaperAccent", false);
+                        ConfigPreferences.putInt(ThemeEngine.PREF_ACCENT_COLOR, parsed);
+                        controller.refresh();
+                    } catch (Throwable ignored) {
+                        Toast.makeText(context, "Invalid hex color", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(Translator.get(Keys.Cancel), null).show();
     }
 
     private void showGlassLookDialog(SettingsController controller) {
