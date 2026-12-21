@@ -1,0 +1,78 @@
+# OpenTeleVIP Built-in Multi-Language Ad & Scam Rules (GPL-3.0)
+# One rule per line. Prefix with @ or t.me/ for exact username/channel matching.
+# Comments start with #. Max 5,000 rules total.
+
+# English crypto/airdrop phishing & spam
+free crypto giveaway
+guaranteed daily profit
+double your usdt
+double your btc
+claim free airdrop
+telegram-premium-free
+t.me/free_stars_scam
+airdrop-claim.vip
+telegram-gift-claim
+connect wallet to claim
+
+# Chinese (简体/繁体) common ad & scam phrases
+telegram会员代充
+电报会员代充
+飞机号出售
+双向机器人代购
+引流推广
+兼职刷单
+日赚千元
+USDT跑分
+担保交易群
+免费领取airdrop
+
+# Russian
+заработок без вложений
+удвоение криптовалюты
+бесплатный telegram premium
+крипто сигналы 100%
+раскрутка счета
+гарантированная прибыль
+
+# Ukrainian
+заробіток без вкладень
+безкоштовний telegram premium
+крипто сигнали 100%
+подвоєння крипти
+
+# Arabic
+ربح مضمون يوميا
+تفعيل تيليجرام بريميوم مجانا
+توزيع عملات رقمية مجانية
+مضاعفة الارباح
+
+# Persian
+درآمد تضمینی روزانه
+تلگرام پرمیوم رایگان
+ایردراپ رایگان فوری
+دو برابر کردن سرمایه
+
+# Hindi
+ghar baithe paise kamaye
+guaranteed profit crypto
+free telegram premium claim
+
+# Spanish
+gana dinero rapido sin invertir
+criptomonedas gratis airdrop
+telegram premium gratis
+
+# Portuguese
+ganhe dinheiro rapido pix
+cripto gratis airdrop
+telegram premium gratis
+
+# Turkish
+garantili gunluk kazanc
+ucretsiz telegram premium
+bedava airdrop kazan
+
+# Indonesian
+cuan harian dijamin
+telegram premium gratis
+airdrop gratis langsung cair

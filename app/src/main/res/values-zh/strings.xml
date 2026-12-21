@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">OpenTeleVIP</string>
+    <string name="app_description">为 Telegram 客户端添加隐私保护、广告拦截、媒体保存、加密备份和界面增强功能。</string>
+</resources>

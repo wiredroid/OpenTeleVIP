@@ -1,0 +1,55 @@
+# OpenTeleVIP
+
+[![Release](https://img.shields.io/github/v/release/wiredroid/OpenTeleVIP?style=flat-square&label=release&color=0EA5E9&labelColor=0F172A)](https://github.com/wiredroid/OpenTeleVIP/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-4F46E5?style=flat-square&labelColor=0F172A)](https://github.com/wiredroid/OpenTeleVIP/blob/main/LICENSE)
+[![Android](https://img.shields.io/badge/Android-8.1%2B-3DDC84?style=flat-square&logo=android&logoColor=white&labelColor=0F172A)](#install)
+[![CI](https://img.shields.io/github/actions/workflow/status/wiredroid/OpenTeleVIP/ci.yml?style=flat-square&label=build&labelColor=0F172A)](https://github.com/wiredroid/OpenTeleVIP/actions)
+
+**Open-source (GPL-3.0) Xposed / Vector / LSPatch module for Telegram and its forks.**
+
+OpenTeleVIP (`io.github.wiredroid.opentelevip`, v2.2.0) builds on the last publicly available GPL-3.0 open-source release (**Re: TeleVIP v1.4**, derived from `mustafa1dev/TeleVip-LSPosed`) and cleanly re-implements the features introduced through v2.2.0 — completely free, local-first, with zero telemetry and zero paywalls.
+
+**[Download Latest Signed Release APK](https://github.com/wiredroid/OpenTeleVIP/releases/latest)**
+
+## Features
+
+- **Privacy & Ghost Mode**: Hide seen (split Private / Channels & Groups), persistent local read positions (`LocalReadPositions` prevents chats from jumping back), mark read after send, hide typing, hide story views, hide online with *Show my last seen*, phone number protection (*Privacy check*, *Ask before sharing number*, *Warn before installing APKs from chats*).
+- **Multi-Language Ad & Scam Blocker**: Blocks sponsored posts, search ads and proxy sponsor channels; ships a built-in 11-language rule list (`builtin_rules.txt`) with zero-width/bidi stripping, homoglyph folding, exact `@handle` / `t.me/handle` boundary matching, album grouping, custom rules editor, and optional user-configured remote list URL (with SOCKS5 proxy support and 30-minute backoff).
+- **Deleted Messages & Edit History**: Persistent deleted-messages archive (`opentelevip_deleted.db`) with configurable storage limit (512 KB – 1 GB / Unlimited), dedicated edit history DB (`opentelevip_edits.db` avoiding downgrade clashes), cleaned deleted-message context menu, clear saved data.
+- **Backups & Export**: Plain JSON and **AES-256-GCM passphrase-encrypted backups (`.otvbak`)** via Android Storage Access Framework (SAF), Merge/Overwrite import with exact new-record counts, settings export/import, and **Export All Chats (ZIP)** (`index.html` + per-chat HTML + JSON).
+- **Media, Stories & Chats**: Save protected stories, keep view-once media, unlock restricted content saving (`FLAG_SECURE` clearing), fixed *Save to Music* for voice messages (keeps waveforms & playback intact), album file sizes, download speed boost (Beta, with 60s rate-limit backoff), show read time (`TL_messages_getOutboxReadDate`), show seconds (`HH:mm:ss` without duplication), message details, open Play-blocked groups, disable pull-up to next channel, hide language suggestion.
+- **Local Telegram Premium**: Device-local Premium UI, extra local pinned chats beyond 5, Translate bar / message menu overrides (leaving Telegram's own settings untouched when OFF), auto-translate chats, story caption/period safety clamping.
+- **Interface & Liquid Glass**: 4-tab collapsible settings UI (*Privacy, Chats, Appearance, Tools*) with live cross-tab search (localized + English), **Liquid Glass** & **Material You** looks, 5 theme modes (including AMOLED Black), 15 accent swatches, 9 colour styles, hide emojis in menus (default ON), hide bottom bar tabs, always show Downloads & Proxy buttons, EntinyGram + 16 supported clients (`compat.json`), and **22 languages** (including RTL for `ar`, `fa`, `ur`).
+- **Resilience & Diagnostics**: Process-wide LSPatch + Vector double-load guard, CRC32-verified mapping cache, return-type hook safety in `ModernBackend`, `ChildHelper#unhide` crash guard, ring-buffer `LogStore` with *Send Logs*, and LSPatch companion activity with 16 KB page-size guidance.
+
+## Supported Clients
+
+Telegram, Telegram Direct, Nekogram, Cherrygram, EntinyGram, Forkgram, Forkgram Classic, Graph Messenger (Telegraph), iMe, Mercurygram, Momogram, Nagram, NagramX, Nicegram, Plus Messenger, Turrit, and XPlus.
+
+## Intentionally Omitted
+
+- **No paywall, subscriptions, payment processors, or telemetry/active-user pings.**
+- **Cloud backups** are replaced by passphrase-encrypted local/SAF `.otvbak` files (compatible with any cloud provider you choose via Android SAF).
+- **SMS-fee billing bypass** (*"Log in without a paid code"* / client version spoofing during `auth.sendCode`) is intentionally **not** implemented.
+
+## Install
+
+1. Download the signed `OpenTeleVIP-2.2.0.apk` from [Releases](https://github.com/wiredroid/OpenTeleVIP/releases/latest) (or from the LSPosed Module Repository once indexed).
+2. Install the APK on your Android 8.1+ device.
+3. Enable **OpenTeleVIP** in **Vector 2.2+** / **LSPosed 1.10+** (or **LSPatch 1.2+** in Local mode) and tick your Telegram client(s).
+4. Force-stop Telegram and reopen it. Open **Telegram Settings → OpenTeleVIP**.
+
+## Build from Source
+
+Requires JDK 17 and Android SDK 37:
+
+```powershell
+$env:ANDROID_HOME = "C:\Users\Administrator\AppData\Local\Android\Sdk"
+.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon
+```
+
+For a signed release build, place `keystore.properties` (pointing to your `.jks`/`.pkcs12` keystore) in the repo root and run `.\gradlew.bat assembleRelease`.
+
+## License
+
+Licensed under **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

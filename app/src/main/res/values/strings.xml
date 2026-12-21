@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">OpenTeleVIP</string>
+    <string name="app_description">Open-source GPL-3.0 Xposed module adding privacy, ad blocking, media saving, encrypted backups, Liquid Glass and quality-of-life features to Telegram and its forks.</string>
+</resources>

@@ -1,0 +1,107 @@
+package com.my.televip;
+
+import com.my.televip.compat.ClientCompatRegistry;
+import com.my.televip.features.DeletedMessageMenu;
+import com.my.televip.features.PhoneProtection;
+import com.my.televip.language.Translator;
+import com.my.televip.settings.ui.ThemeEngine;
+import com.my.televip.updates.UpdateCheck;
+import com.my.televip.virtuals.ui.Cells.ChatMessageCell;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Regression tests covering critical runtime bugs fixed during the hardening pass.
+ */
+public class RegressionHardeningTest {
+
+    @Test
+    public void stripEmojiPreservesSymbolsAndPunctuation() {
+        assertEquals("© OpenTeleVIP · 25°C ± 2 → ₹100",
+                Translator.stripEmoji("🔒 © OpenTeleVIP · 25°C ± 2 → ₹100 🛡️"));
+        assertEquals("Hide seen", Translator.stripEmoji("👁️ Hide seen"));
+        assertEquals("Plain text", Translator.stripEmoji("Plain text"));
+    }
+
+    @Test
+    public void hasSecondsDistinguishesReadTimeFromSeconds() {
+        assertFalse(ChatMessageCell.hasSeconds(null));
+        assertFalse(ChatMessageCell.hasSeconds("14:42"));
+        assertTrue(ChatMessageCell.hasSeconds("14:42:51"));
+        // Regression: two separate HH:mm timestamps must NOT count as having seconds
+        assertFalse(ChatMessageCell.hasSeconds("Read 14:45 14:42"));
+        assertTrue(ChatMessageCell.hasSeconds("Read 14:45 14:42:51"));
+        assertFalse(ChatMessageCell.hasSeconds("2:42 PM"));
+        assertTrue(ChatMessageCell.hasSeconds("2:42:09 PM"));
+    }
+
+    @Test
+    public void phoneProtectionDetectsFormattedAndTrailingDigits() {
+        assertEquals("15551234567", PhoneProtection.digitsOnly("+1 (555) 123-4567"));
+        assertTrue(PhoneProtection.containsPhoneNumber("Call me at 555-123-4567", "+15551234567"));
+        assertTrue(PhoneProtection.containsPhoneNumber("My number is +1 555 123 4567", "15551234567"));
+        assertFalse(PhoneProtection.containsPhoneNumber("Hello world", "+15551234567"));
+        assertFalse(PhoneProtection.containsPhoneNumber("Code 12345", "+15551234567"));
+        assertFalse(PhoneProtection.containsPhoneNumber("1234567", "12345"));
+    }
+
+    @Test
+    public void deletedMessageMenuFiltersServerOptionsOnly() {
+        assertTrue(DeletedMessageMenu.isServerOption(2));   // FORWARD
+        assertTrue(DeletedMessageMenu.isServerOption(8));   // REPLY
+        assertTrue(DeletedMessageMenu.isServerOption(12));  // EDIT
+        assertTrue(DeletedMessageMenu.isServerOption(13));  // PIN
+        assertTrue(DeletedMessageMenu.isServerOption(14));  // UNPIN
+        assertTrue(DeletedMessageMenu.isServerOption(22));  // COPY_LINK
+        assertTrue(DeletedMessageMenu.isServerOption(23));  // REPORT_CHAT
+        assertTrue(DeletedMessageMenu.isServerOption(28));  // STATISTICS
+        assertTrue(DeletedMessageMenu.isServerOption(115)); // VIEW_STATISTICS
+
+        assertFalse(DeletedMessageMenu.isServerOption(1));  // DELETE (local ok)
+        assertFalse(DeletedMessageMenu.isServerOption(3));  // COPY
+        assertFalse(DeletedMessageMenu.isServerOption(4));  // SAVE_TO_GALLERY
+        assertFalse(DeletedMessageMenu.isServerOption(6));  // SHARE
+        assertFalse(DeletedMessageMenu.isServerOption(29)); // TRANSLATE
+    }
+
+    @Test
+    public void clientCompatRegistryChecksStatuses() {
+        String sample = "{\"checked\":\"2026-12-17\",\"clients\":{"
+                + "\"org.telegram.messenger\":{\"name\":\"Telegram\",\"ok\":[\"13.4.6\"],\"broken\":[\"12.0.0\"],\"url\":\"https://telegram.org\"}}}";
+        ClientCompatRegistry.loadFromJson(sample);
+        assertEquals(ClientCompatRegistry.Status.TESTED_OK,
+                ClientCompatRegistry.checkVersion("org.telegram.messenger", "13.4.6"));
+        assertEquals(ClientCompatRegistry.Status.BROKEN,
+                ClientCompatRegistry.checkVersion("org.telegram.messenger", "12.0.0"));
+        assertEquals(ClientCompatRegistry.Status.UNKNOWN,
+                ClientCompatRegistry.checkVersion("org.telegram.messenger", "14.0.0"));
+        assertEquals(ClientCompatRegistry.Status.UNKNOWN,
+                ClientCompatRegistry.checkVersion("unknown.pkg", "13.4.6"));
+    }
+
+    @Test
+    public void updateCheckIntervalsAreExact() {
+        long hour = 60L * 60 * 1000;
+        long day = 24L * hour;
+        assertEquals(0L, UpdateCheck.intervalFor(UpdateCheck.FREQ_EVERY_START));
+        assertEquals(hour, UpdateCheck.intervalFor(UpdateCheck.FREQ_HOURLY));
+        assertEquals(12L * hour, UpdateCheck.intervalFor(UpdateCheck.FREQ_12H));
+        assertEquals(day, UpdateCheck.intervalFor(UpdateCheck.FREQ_DAILY));
+        assertEquals(7L * day, UpdateCheck.intervalFor(UpdateCheck.FREQ_WEEKLY));
+        assertEquals(Long.MAX_VALUE, UpdateCheck.intervalFor(UpdateCheck.FREQ_MANUAL));
+    }
+
+    @Test
+    public void themeEngineHandlesOutOfRangeInputsSafely() {
+        ThemeEngine.Palette p1 = ThemeEngine.build(-1, 0, -5, false);
+        ThemeEngine.Palette p2 = ThemeEngine.build(99, 0xFF0EA5E9, 99, true);
+        assertNotNull(p1);
+        assertNotNull(p2);
+        assertTrue(p2.dark);
+    }
+}

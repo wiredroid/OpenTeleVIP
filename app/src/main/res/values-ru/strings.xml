@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">OpenTeleVIP</string>
+    <string name="app_description">Добавляет расширенные функции конфиденциальности, блокировку рекламы, сохранение медиа и шифрованные резервные копии для Telegram.</string>
+</resources>

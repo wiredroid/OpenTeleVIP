@@ -1,0 +1,5 @@
+# Modern Xposed module descriptor (libxposed API 102).
+# Read by Vector 2.2+, LSPosed 1.10+, and LSPatch 1.2 (JingMatrix).
+minApiVersion=102
+targetApiVersion=102
+staticScope=false

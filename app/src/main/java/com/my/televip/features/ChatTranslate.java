@@ -1,0 +1,138 @@
+package com.my.televip.features;
+
+import com.my.televip.Configs.ConfigPreferences;
+import com.my.televip.base.AbstractMethodHook;
+import com.my.televip.hooks.HMethod;
+import com.my.televip.logging.Logger;
+import com.my.televip.reflect.XReflect;
+import com.my.televip.utils.Utils;
+
+import java.lang.reflect.Method;
+
+/**
+ * Translate enhancements:
+ * <ul>
+ *   <li><b>Translate bar in chats</b> &amp; <b>Translate in message menu</b>: when ON, forces
+ *       Telegram's translator UI visible; when OFF, leaves Telegram's own setting untouched.</li>
+ *   <li><b>Auto-translate chats</b>: automatically translates incoming chats when a target
+ *       language is enabled, while respecting per-chat "Show original".</li>
+ * </ul>
+ * Automatically hides itself on clients without {@code TranslateController} (e.g., Turrit 1.9).
+ */
+public final class ChatTranslate {
+
+    public static final String PREF_TRANSLATE_BAR = "ForceTranslateBar";
+    public static final String PREF_TRANSLATE_MENU = "ForceTranslateMenu";
+    public static final String PREF_AUTO_TRANSLATE = "AutoTranslateChats";
+    public static final String PREF_AUTO_TRANSLATE_LANG = "AutoTranslateLang"; // "" = same as Telegram
+
+    private static volatile boolean initialized = false;
+    private static volatile Boolean supported;
+    private static final java.util.Set<Long> OPTED_OUT_DIALOGS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private ChatTranslate() {
+    }
+
+    public static boolean isSupported() {
+        Boolean s = supported;
+        if (s != null) return s;
+        boolean found = XReflect.findClassIfExists("org.telegram.messenger.TranslateController", Utils.classLoader) != null;
+        supported = found;
+        return found;
+    }
+
+    public static void init() {
+        if (initialized) return;
+        initialized = true;
+        try {
+            Class<?> tc = XReflect.findClassIfExists("org.telegram.messenger.TranslateController", Utils.classLoader);
+            if (tc == null) {
+                supported = false;
+                return;
+            }
+            supported = true;
+
+            Method barEnabled = XReflect.findMethodExactIfExists(tc, "isChatTranslateEnabled");
+            if (barEnabled != null) {
+                HMethod.hookMethod(barEnabled, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (ConfigPreferences.getBoolean(PREF_TRANSLATE_BAR, false)) {
+                            param.setResult(true);
+                        }
+                    }
+                });
+            }
+
+            Method menuEnabled = XReflect.findMethodExactIfExists(tc, "isContextTranslateEnabled");
+            if (menuEnabled != null) {
+                HMethod.hookMethod(menuEnabled, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (ConfigPreferences.getBoolean(PREF_TRANSLATE_MENU, false)) {
+                            param.setResult(true);
+                        }
+                    }
+                });
+            }
+
+            Method featureAvailable = XReflect.findMethodExactIfExists(tc, "isFeatureAvailable");
+            if (featureAvailable != null) {
+                HMethod.hookMethod(featureAvailable, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (ConfigPreferences.getBoolean(PREF_TRANSLATE_BAR, false)
+                                || ConfigPreferences.getBoolean(PREF_TRANSLATE_MENU, false)
+                                || ConfigPreferences.getBoolean(PREF_AUTO_TRANSLATE, false)) {
+                            param.setResult(true);
+                        }
+                    }
+                });
+            }
+
+            Method toggleTranslating = XReflect.findMethodExactIfExists(tc, "toggleTranslatingDialog", long.class, boolean.class);
+            if (toggleTranslating != null) {
+                HMethod.hookMethod(toggleTranslating, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        long dialogId = (long) param.args[0];
+                        boolean enabled = (boolean) param.args[1];
+                        if (enabled) OPTED_OUT_DIALOGS.remove(dialogId);
+                        else OPTED_OUT_DIALOGS.add(dialogId);
+                    }
+                });
+            }
+
+            Method isTranslating = XReflect.findMethodExactIfExists(tc, "isTranslatingDialog", long.class);
+            if (isTranslating != null) {
+                HMethod.hookMethod(isTranslating, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (ConfigPreferences.getBoolean(PREF_AUTO_TRANSLATE, false)) {
+                            long dialogId = (long) param.args[0];
+                            if (!OPTED_OUT_DIALOGS.contains(dialogId)) {
+                                param.setResult(true);
+                            }
+                        }
+                    }
+                });
+            }
+
+            Method translateTo = XReflect.findMethodExactIfExists(tc, "getDialogTranslateTo", long.class);
+            if (translateTo != null) {
+                HMethod.hookMethod(translateTo, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (!ConfigPreferences.getBoolean(PREF_AUTO_TRANSLATE, false)) return;
+                        String target = ConfigPreferences.getString(PREF_AUTO_TRANSLATE_LANG);
+                        if (target != null && !target.isEmpty()) {
+                            param.setResult(target);
+                        }
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            Logger.e(t);
+        }
+    }
+}

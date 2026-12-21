@@ -1,0 +1,23 @@
+{
+  "checked": "2026-12-17",
+  "module": "2.2.0",
+  "clients": {
+    "org.telegram.messenger": { "name": "Telegram", "ok": ["13.4.6", "13.3.1"], "broken": [], "url": "https://telegram.org/android" },
+    "org.telegram.messenger.web": { "name": "Telegram (Direct)", "ok": ["13.4.6"], "broken": [], "url": "https://telegram.org/android" },
+    "tw.nekomimi.nekogram": { "name": "Nekogram", "ok": ["13.4.6"], "broken": [], "url": "https://github.com/Nekogram/Nekogram/releases" },
+    "uz.unnarsx.cherrygram": { "name": "Cherrygram", "ok": ["13.4.6"], "broken": [], "url": "https://github.com/arsLan4k1390/Cherrygram/releases" },
+    "ua.entaytion.entinygram": { "name": "EntinyGram", "ok": ["13.4.6"], "broken": [], "url": "https://github.com/entaytion/EntinyGram/releases" },
+    "org.forkgram.messenger": { "name": "Forkgram", "ok": ["13.4.7.0"], "broken": [], "url": "https://github.com/forkgram/TelegramAndroid/releases" },
+    "org.forkgram.classic": { "name": "Forkgram Classic", "ok": ["13.3.10.0"], "broken": [], "url": "https://github.com/forkgram/TelegramAndroid/releases" },
+    "ir.ilmili.telegraph": { "name": "Graph Messenger", "ok": ["13.4.6.2"], "broken": [], "url": "https://play.google.com/store/apps/details?id=ir.ilmili.telegraph" },
+    "com.iMe.android": { "name": "iMe", "ok": ["13.4.6"], "broken": [], "url": "https://imem.app" },
+    "it.belloworld.mercurygram": { "name": "Mercurygram", "ok": ["13.2.2.1"], "broken": [], "url": "https://github.com/Mercurygram/Mercurygram/releases" },
+    "momo.gram": { "name": "Momogram", "ok": ["13.4.6"], "broken": [], "url": "https://github.com/Dicot0721/Momogram/releases" },
+    "xyz.nextalone.nagram": { "name": "Nagram", "ok": ["13.4.6"], "broken": [], "url": "https://github.com/NextAlone/Nagram/releases" },
+    "nu.gpu.nagramx": { "name": "NagramX", "ok": ["12.9.2"], "broken": [], "url": "https://github.com/risin42/NagramX/releases" },
+    "app.nicegram": { "name": "Nicegram", "ok": ["1.67.1"], "broken": [], "url": "https://nicegram.app" },
+    "org.telegram.plus": { "name": "Plus Messenger", "ok": ["13.2.2.2"], "broken": [], "url": "https://play.google.com/store/apps/details?id=org.telegram.plus" },
+    "org.telegram.group": { "name": "Turrit", "ok": ["1.9.0.5.1"], "broken": [], "url": "https://turrit.org" },
+    "com.xplus.messenger": { "name": "XPlus", "ok": ["13.3.2"], "broken": [], "url": "https://play.google.com/store/apps/details?id=com.xplus.messenger" }
+  }
+}

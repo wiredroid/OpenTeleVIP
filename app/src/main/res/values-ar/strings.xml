@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">OpenTeleVIP</string>
+    <string name="app_description">يضيف ميزات خصوصية متقدمة وحجب الإعلانات وحفظ الوسائط والنسخ الاحتياطي المشفر لعملاء تيليجرام.</string>
+</resources>
