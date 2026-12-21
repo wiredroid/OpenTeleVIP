@@ -20,7 +20,7 @@ public class FixTLError {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.LAUNCH_ACTIVITY), AutomationResolver.resolve("LaunchActivity", "didReceivedNotification", AutomationResolver.ResolverType.Method), AutomationResolver.merge(AutomationResolver.resolveObject("didReceivedNotification", new Class<?>[]{int.class, int.class, Object[].class}), new AbstractMethodHook() {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.fixTLError.isEnable() && isTlParseError(param.args[2]))
+                            if (ConfigManager.fixTLError != null && ConfigManager.fixTLError.isEnable() && isTlParseError(param.args[2]))
                                 param.setResult(null);
                         }
                     }));

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.2 (OpenTeleVIP — Full Runtime Audit & Bug Fixes)
+
+- **Supported Clients & Built-in Ad Rules Fixed (`ModuleResources`)**: Added direct `ZipFile` APK resource loading so `compat.json` (17 clients) and `adblock/builtin_rules.txt` (270 rules across 11 languages) always load under LSPosed/Vector's `InMemoryDexClassLoader`, plus an embedded fallback mirror in `ClientCompatRegistry`.
+- **Privacy Check & Safe Fix Fixed (`PhoneProtection`)**: Switched to Telegram 11–13.x `org.telegram.tgnet.tl.TL_account$getPrivacy` / `setPrivacy` (with legacy fallback), added live RPC fetching with in-place dialog updates, triggered `ContactsController.loadPrivacySettings`, detected rule exceptions (`+exceptions`), and reported real `setPrivacy` results.
+- **Core Crash & Leak Fixes**: Fixed `HidePhone` `UserConfig#getClientUserId` infinite recursion (`StackOverflowError`), `MenuClicks` duplicate handler accumulation, `HijriDate` `SimpleDateFormat.format(Calendar)` crash + null guards, `RequestDelegate` proxy `Object.class` methods, `MessageStorage` Account 0 cross-account leak, `ConfigManager.syncToggle` child matching, and null guards across legacy feature hooks.
+- **Telegram 13.x Hook Accuracy**: Fixed `DisablePullUpNextChannel` (`needDrawBottomPanel`, `draw`, `runOnAnimationFinish`, `emptyStub`), `AlwaysShowToolbarButtons` (`checkUi_itemDownloadsVisibility` + 13.x Proxy toolbar shortcut), `HideBottomBarTabs` (`checkUi_optionalTabsVisible` + `setViewVisible`), `AdBlock` pinned-ad bar hiding (`ChatActivity.updatePinnedMessageView`), `RemovesContentSaving` bypass for `RestrictedForwarder` + 17-param `prepareSendingDocument`, `TelePremium` `setFolderTags` local persistence, `EnableSavingStories` `TL_storyItem` + `StoryItem.TLdeserialize`, `ChatTranslate` `isFeatureAvailable(long)` + detected-language skip, `ShowReadTime` live `measureTime` redraw, `TelegramLiquidGlass` 13.4+ `GlassSettings`, `SecretMediaButtons` inline floating controls, `LocalReadPositions` pre-pass merge, `DeletedMessageMenu` recycled reaction bar restore, and `LocalPeerAppearance` default `-1`.
+- **Settings UI Polish**: Added status bar, cutout, and gesture navigation bar insets, high-contrast themed dialog `EditText` fields, `importSettings` `*/*` SAF picker fix, client-specific toggle hiding (no dead switches), and client count + dividers on Supported Clients card.
+
 ## 2.2.1 (OpenTeleVIP — Full Feature Parity & CI Fix)
 
 - **CI Fixed**: Upgraded GitHub Actions workflow to `ubuntu-24.04` + `android-actions/setup-android@v4` with `platforms;android-37.0 build-tools;36.0.0`, and committed `gradlew` with executable bit `100755`.

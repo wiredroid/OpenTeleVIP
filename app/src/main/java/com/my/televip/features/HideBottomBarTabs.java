@@ -19,6 +19,8 @@ import java.util.Set;
 /**
  * Hides any bottom bar tab in Telegram 12+/13+ ({@code MainTabsActivity}) by name while
  * guaranteeing at least one tab always stays visible.
+ * Verified against Telegram 13.x {@code checkUi_optionalTabsVisible(boolean)} and
+ * {@code MainTabsLayout#setViewVisible(View, boolean, boolean)}.
  */
 public final class HideBottomBarTabs {
 
@@ -86,7 +88,10 @@ public final class HideBottomBarTabs {
             }
             for (Method m : mainTabs.getDeclaredMethods()) {
                 String n = m.getName();
-                if ("updateTabsVisibility".equals(n) || "checkUi_tabs".equals(n) || "didReceivedNotification".equals(n)) {
+                if ("checkUi_optionalTabsVisible".equals(n)
+                        || "checkUi_tabsPosition".equals(n)
+                        || "updateTabsVisibility".equals(n)
+                        || "didReceivedNotification".equals(n)) {
                     HMethod.hookMethod(m, new AbstractMethodHook() {
                         @Override
                         protected void afterMethod(MethodHookParam param) {
@@ -102,12 +107,16 @@ public final class HideBottomBarTabs {
 
     private static void applyHiddenTabs(Object mainTabsActivity) {
         Set<String> hidden = getHiddenTabs();
-        if (hidden.isEmpty()) return;
-        // Prefer language-independent MainTabsActivity.tabs (GlassTabView[]) array.
+        if (hidden.isEmpty() || mainTabsActivity == null) return;
         try {
-            Field tabsArrField = mainTabsActivity.getClass().getDeclaredField("tabs");
-            tabsArrField.setAccessible(true);
-            Object arrObj = tabsArrField.get(mainTabsActivity);
+            Field tabsArrField = XReflect.findFieldIfExists(mainTabsActivity.getClass(), "tabs");
+            Field tabsViewField = XReflect.findFieldIfExists(mainTabsActivity.getClass(), "tabsView");
+            Object tabsViewObj = tabsViewField != null ? tabsViewField.get(mainTabsActivity) : null;
+            Method setViewVisible = tabsViewObj != null
+                    ? XReflect.findMethodExactIfExists(tabsViewObj.getClass(), "setViewVisible", View.class, boolean.class, boolean.class)
+                    : null;
+
+            Object arrObj = tabsArrField != null ? tabsArrField.get(mainTabsActivity) : null;
             if (arrObj instanceof View[]) {
                 View[] tabs = (View[]) arrObj;
                 int visibleCount = 0;
@@ -115,7 +124,14 @@ public final class HideBottomBarTabs {
                 for (int i = 0; i < tabs.length && i < KNOWN_TAB_NAMES.length; i++) {
                     View t = tabs[i];
                     if (t == null) continue;
-                    if (hidden.contains(KNOWN_TAB_NAMES[i]) && visibleCount > 1 && t.getVisibility() == View.VISIBLE) {
+                    boolean shouldHide = hidden.contains(KNOWN_TAB_NAMES[i]);
+                    if (shouldHide && visibleCount > 1 && t.getVisibility() == View.VISIBLE) {
+                        if (setViewVisible != null) {
+                            try {
+                                setViewVisible.invoke(tabsViewObj, t, false, false);
+                            } catch (Throwable ignored) {
+                            }
+                        }
                         t.setVisibility(View.GONE);
                         visibleCount--;
                     }
@@ -126,8 +142,8 @@ public final class HideBottomBarTabs {
         }
         // Fallback: match by contentDescription inside tabsView.
         try {
-            Field tabsField = mainTabsActivity.getClass().getDeclaredField("tabsView");
-            tabsField.setAccessible(true);
+            Field tabsField = XReflect.findFieldIfExists(mainTabsActivity.getClass(), "tabsView");
+            if (tabsField == null) return;
             Object tabsObj = tabsField.get(mainTabsActivity);
             if (!(tabsObj instanceof ViewGroup)) return;
             ViewGroup tabsView = (ViewGroup) tabsObj;

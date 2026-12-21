@@ -35,7 +35,7 @@ public final class LocalPeerAppearance {
                         @Override
                         protected void afterMethod(MethodHookParam param) {
                             int colorId = getColorId();
-                            if (colorId <= 0) return;
+                            if (colorId < 0) return;
                             Object user = param.getResult();
                             if (user == null) return;
                             try {
@@ -68,7 +68,7 @@ public final class LocalPeerAppearance {
     }
 
     public static int getColorId() {
-        return ConfigPreferences.getInt(PREF_COLOR_ID);
+        return ConfigPreferences.getInt(PREF_COLOR_ID, -1);
     }
 
     public static void setColorId(int colorId) {

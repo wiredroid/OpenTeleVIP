@@ -32,20 +32,31 @@ public class EnableSavingStories {
                             });
                 }
                 // Clear StoryItem.noforwards on deserialization so Save to Gallery / Share / Copy Link
-                // work on ALL stories (including contacts, close friends and selected people).
-                Class<?> storyItem = ClassLoad.getClass("org.telegram.tgnet.tl.TL_stories$StoryItem");
-                if (storyItem != null) {
-                    for (java.lang.reflect.Method m : storyItem.getDeclaredMethods()) {
+                // work on ALL stories (including contacts, close friends, selected people, and legacy layers).
+                String nf = AutomationResolver.resolve("TL_stories$StoryItem", "noforwards", AutomationResolver.ResolverType.Field);
+                Class<?> concreteStory = ClassLoad.getClass("org.telegram.tgnet.tl.TL_stories$TL_storyItem");
+                if (concreteStory != null) {
+                    for (java.lang.reflect.Method m : concreteStory.getDeclaredMethods()) {
                         if ("readParams".equals(m.getName())) {
                             HMethod.hookMethod(m, new AbstractMethodHook() {
                                 @Override
                                 protected void afterMethod(MethodHookParam param) {
-                                    if (!enabled()) return;
-                                    try {
-                                        String nf = AutomationResolver.resolve("TL_stories$StoryItem", "noforwards", AutomationResolver.ResolverType.Field);
-                                        com.my.televip.reflect.XReflect.setBooleanField(param.thisObject, nf, false);
-                                    } catch (Throwable ignored) {
-                                    }
+                                    if (!enabled() || param.thisObject == null) return;
+                                    clearStoryNoForwards(param.thisObject, nf);
+                                }
+                            });
+                        }
+                    }
+                }
+                Class<?> storyBase = ClassLoad.getClass("org.telegram.tgnet.tl.TL_stories$StoryItem");
+                if (storyBase != null) {
+                    for (java.lang.reflect.Method m : storyBase.getDeclaredMethods()) {
+                        if ("TLdeserialize".equals(m.getName())) {
+                            HMethod.hookMethod(m, new AbstractMethodHook() {
+                                @Override
+                                protected void afterMethod(MethodHookParam param) {
+                                    if (!enabled() || param.getResult() == null) return;
+                                    clearStoryNoForwards(param.getResult(), nf);
                                 }
                             });
                         }
@@ -54,6 +65,17 @@ public class EnableSavingStories {
             }
         } catch (Throwable t){
             Logger.e(t);
+        }
+    }
+
+    private static void clearStoryNoForwards(Object story, String nfField) {
+        try {
+            com.my.televip.reflect.XReflect.setBooleanField(story, nfField, false);
+        } catch (Throwable ignored) {
+            try {
+                com.my.televip.reflect.XReflect.setBooleanField(story, "noforwards", false);
+            } catch (Throwable ignored2) {
+            }
         }
     }
 }

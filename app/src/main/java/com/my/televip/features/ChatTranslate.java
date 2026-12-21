@@ -90,6 +90,20 @@ public final class ChatTranslate {
                 });
             }
 
+            Method featureAvailableDialog = XReflect.findMethodExactIfExists(tc, "isFeatureAvailable", long.class);
+            if (featureAvailableDialog != null) {
+                HMethod.hookMethod(featureAvailableDialog, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (ConfigPreferences.getBoolean(PREF_TRANSLATE_BAR, false)
+                                || ConfigPreferences.getBoolean(PREF_TRANSLATE_MENU, false)
+                                || ConfigPreferences.getBoolean(PREF_AUTO_TRANSLATE, false)) {
+                            param.setResult(true);
+                        }
+                    }
+                });
+            }
+
             Method toggleTranslating = XReflect.findMethodExactIfExists(tc, "toggleTranslatingDialog", long.class, boolean.class);
             if (toggleTranslating != null) {
                 HMethod.hookMethod(toggleTranslating, new AbstractMethodHook() {
@@ -104,15 +118,30 @@ public final class ChatTranslate {
             }
 
             Method isTranslating = XReflect.findMethodExactIfExists(tc, "isTranslatingDialog", long.class);
+            Method detectedLang = XReflect.findMethodExactIfExists(tc, "getDialogDetectedLanguage", long.class);
             if (isTranslating != null) {
                 HMethod.hookMethod(isTranslating, new AbstractMethodHook() {
                     @Override
                     protected void beforeMethod(MethodHookParam param) {
                         if (ConfigPreferences.getBoolean(PREF_AUTO_TRANSLATE, false)) {
                             long dialogId = (long) param.args[0];
-                            if (!OPTED_OUT_DIALOGS.contains(dialogId)) {
-                                param.setResult(true);
+                            if (OPTED_OUT_DIALOGS.contains(dialogId)) return;
+                            if (detectedLang != null) {
+                                try {
+                                    Object det = detectedLang.invoke(param.thisObject, dialogId);
+                                    if (det instanceof String && !((String) det).isEmpty()) {
+                                        String target = ConfigPreferences.getString(PREF_AUTO_TRANSLATE_LANG);
+                                        if (target == null || target.isEmpty()) {
+                                            target = java.util.Locale.getDefault().getLanguage();
+                                        }
+                                        if (target != null && target.equalsIgnoreCase((String) det)) {
+                                            return;
+                                        }
+                                    }
+                                } catch (Throwable ignored) {
+                                }
                             }
+                            param.setResult(true);
                         }
                     }
                 });

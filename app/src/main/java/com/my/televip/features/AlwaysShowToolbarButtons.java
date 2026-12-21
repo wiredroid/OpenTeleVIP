@@ -1,5 +1,6 @@
 package com.my.televip.features;
 
+import android.graphics.drawable.Drawable;
 import android.view.View;
 
 import com.my.televip.Configs.ConfigPreferences;
@@ -15,11 +16,15 @@ import java.lang.reflect.Method;
 /**
  * Keeps the Downloads and Proxy buttons visible at the top of the chat list ({@code DialogsActivity})
  * even when idle (stepping aside only while searching).
+ * Verified against Telegram 13.x: {@code checkUi_itemDownloadsVisibility()} controls Downloads, and
+ * Proxy moved into {@code proxyMenuSubItem} / {@code proxyDrawable} so we also expose a top-bar
+ * shortcut item when {@code proxyItem} is absent.
  */
 public final class AlwaysShowToolbarButtons {
 
     public static final String PREF_ALWAYS_DOWNLOADS = "AlwaysShowDownloads";
     public static final String PREF_ALWAYS_PROXY = "AlwaysShowProxy";
+    private static final int PROXY_MENU_ID = 8353920;
 
     private static volatile boolean initialized = false;
 
@@ -37,6 +42,7 @@ public final class AlwaysShowToolbarButtons {
                 HMethod.hookMethod(createView, new AbstractMethodHook() {
                     @Override
                     protected void afterMethod(MethodHookParam param) {
+                        ensureProxyShortcut(param.thisObject);
                         apply(param.thisObject);
                     }
                 });
@@ -47,6 +53,17 @@ public final class AlwaysShowToolbarButtons {
                     @Override
                     protected void afterMethod(MethodHookParam param) {
                         apply(param.thisObject);
+                    }
+                });
+            }
+            Method checkDownloads = XReflect.findMethodExactIfExists(dialogs, "checkUi_itemDownloadsVisibility");
+            if (checkDownloads != null) {
+                HMethod.hookMethod(checkDownloads, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (ConfigPreferences.getBoolean(PREF_ALWAYS_DOWNLOADS, false) && !isSearching(param.thisObject)) {
+                            setBooleanField(param.thisObject, "downloadsItemVisible", true);
+                        }
                     }
                 });
             }
@@ -87,8 +104,56 @@ public final class AlwaysShowToolbarButtons {
         }
     }
 
+    /** On Telegram 13.x where proxyItem was moved to the overflow menu, adds a direct toolbar item. */
+    private static void ensureProxyShortcut(Object dialogsActivity) {
+        if (!ConfigPreferences.getBoolean(PREF_ALWAYS_PROXY, false) || dialogsActivity == null) return;
+        try {
+            // Legacy forks already have proxyItem
+            if (XReflect.findFieldIfExists(dialogsActivity.getClass(), "proxyItem") != null) return;
+            Field abField = XReflect.findFieldIfExists(dialogsActivity.getClass(), "actionBar");
+            Field pdField = XReflect.findFieldIfExists(dialogsActivity.getClass(), "proxyDrawable");
+            if (abField == null || pdField == null) return;
+            Object actionBar = abField.get(dialogsActivity);
+            Object proxyDrawable = pdField.get(dialogsActivity);
+            if (actionBar == null || !(proxyDrawable instanceof Drawable)) return;
+
+            Method createMenu = XReflect.findMethodExactIfExists(actionBar.getClass(), "createMenu");
+            if (createMenu == null) return;
+            Object menu = createMenu.invoke(actionBar);
+            if (menu == null) return;
+
+            Method getItem = XReflect.findMethodExactIfExists(menu.getClass(), "getItem", int.class);
+            if (getItem != null && getItem.invoke(menu, PROXY_MENU_ID) != null) return;
+
+            Method addItem = XReflect.findMethodExactIfExists(menu.getClass(), "addItem", int.class, Drawable.class);
+            if (addItem == null) return;
+            Object added = addItem.invoke(menu, PROXY_MENU_ID, proxyDrawable);
+            if (added instanceof View) {
+                View v = (View) added;
+                v.setContentDescription("Proxy");
+                v.setOnClickListener(clickView -> {
+                    try {
+                        Class<?> proxyAct = XReflect.findClassIfExists("org.telegram.ui.ProxyListActivity", Utils.classLoader);
+                        if (proxyAct == null) return;
+                        Object frag = proxyAct.getDeclaredConstructor().newInstance();
+                        Method present = XReflect.findMethodExactIfExists(dialogsActivity.getClass(),
+                                "presentFragment", com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.ACTION_BAR) == null
+                                        ? Object.class
+                                        : XReflect.findClassIfExists("org.telegram.ui.ActionBar.BaseFragment", Utils.classLoader));
+                        if (present != null) {
+                            present.invoke(dialogsActivity, frag);
+                        }
+                    } catch (Throwable t) {
+                        Logger.e(t);
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void apply(Object dialogsActivity) {
-        if (isSearching(dialogsActivity)) return;
+        if (dialogsActivity == null || isSearching(dialogsActivity)) return;
         if (ConfigPreferences.getBoolean(PREF_ALWAYS_DOWNLOADS, false)) {
             setBooleanField(dialogsActivity, "downloadsItemVisible", true);
             invokeNoArg(dialogsActivity, "checkUi_itemDownloadsVisibility");
@@ -102,9 +167,8 @@ public final class AlwaysShowToolbarButtons {
 
     private static boolean isSearching(Object dialogsActivity) {
         try {
-            Field f = dialogsActivity.getClass().getDeclaredField("searching");
-            f.setAccessible(true);
-            return f.getBoolean(dialogsActivity);
+            Field f = XReflect.findFieldIfExists(dialogsActivity.getClass(), "searching");
+            return f != null && f.getBoolean(dialogsActivity);
         } catch (Throwable ignored) {
             return false;
         }
@@ -112,9 +176,8 @@ public final class AlwaysShowToolbarButtons {
 
     private static void setBooleanField(Object obj, String name, boolean value) {
         try {
-            Field f = obj.getClass().getDeclaredField(name);
-            f.setAccessible(true);
-            f.setBoolean(obj, value);
+            Field f = XReflect.findFieldIfExists(obj.getClass(), name);
+            if (f != null) f.setBoolean(obj, value);
         } catch (Throwable ignored) {
         }
     }
@@ -132,8 +195,8 @@ public final class AlwaysShowToolbarButtons {
 
     private static void showItemField(Object dialogsActivity, String fieldName) {
         try {
-            Field f = dialogsActivity.getClass().getDeclaredField(fieldName);
-            f.setAccessible(true);
+            Field f = XReflect.findFieldIfExists(dialogsActivity.getClass(), fieldName);
+            if (f == null) return;
             Object v = f.get(dialogsActivity);
             if (v instanceof View) {
                 ((View) v).setVisibility(View.VISIBLE);

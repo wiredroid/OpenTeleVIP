@@ -187,19 +187,40 @@ public class SettingsActivity {
                 ConfigPreferences.getInt(ThemeEngine.PREF_COLOR_STYLE)));
         palette = ThemeEngine.build(mode, accent, style, mode == ThemeEngine.MODE_TELEGRAM ? tgDark : sysDark);
 
+        int statusBar = systemDimenPx("status_bar_height");
+        int navBar = systemDimenPx("navigation_bar_height");
+
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(palette.background);
+        root.setPadding(0, 0, 0, navBar);
         root.setLayoutDirection(Translator.isRTL() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
 
-        // Header bar
+        // Header bar (respects status bar / display cutout inset)
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(12), dp(14), dp(12), dp(10));
+        header.setPadding(dp(12), statusBar + dp(10), dp(12), dp(10));
         header.setBackgroundColor(TelegramLiquidGlass.isEnabled()
                 ? ThemeEngine.withAlpha(palette.card, 0xCC)
                 : palette.card);
+
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top;
+            int bottom;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets sys = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                top = sys.top;
+                bottom = sys.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            header.setPadding(dp(12), top + dp(10), dp(12), dp(10));
+            v.setPadding(0, 0, 0, bottom);
+            return insets;
+        });
 
         TextView backBtn = makeText("←", 22, palette.textPrimary, true);
         backBtn.setPadding(dp(12), dp(6), dp(14), dp(6));
@@ -458,12 +479,18 @@ public class SettingsActivity {
         cp.bottomMargin = dp(10);
         card.setLayoutParams(cp);
 
-        card.addView(makeText("Supported Clients (" + ClientCompatRegistry.getCheckedDate() + ")", 15, palette.primary, true));
-        for (ClientCompatRegistry.ClientEntry entry : ClientCompatRegistry.getAllClients()) {
+        List<ClientCompatRegistry.ClientEntry> clients = ClientCompatRegistry.getAllClients();
+        String checked = ClientCompatRegistry.getCheckedDate();
+        String headerText = "Supported Clients (" + clients.size()
+                + (checked != null && !checked.isEmpty() ? " · " + checked : "") + ")";
+        card.addView(makeText(headerText, 15, palette.primary, true));
+        for (ClientCompatRegistry.ClientEntry entry : clients) {
+            card.addView(divider());
             LinearLayout r = new LinearLayout(context);
             r.setOrientation(LinearLayout.HORIZONTAL);
-            r.setPadding(0, dp(5), 0, dp(5));
-            r.addView(makeText(entry.displayName, 13, palette.textPrimary, false),
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, dp(7), 0, dp(7));
+            r.addView(makeText(entry.displayName, 13.5f, palette.textPrimary, false),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             r.addView(makeText(entry.latestVersion(), 12.5f, palette.primary, false));
             r.setOnClickListener(v -> {
@@ -536,9 +563,11 @@ public class SettingsActivity {
                 });
         list.add(deleted);
 
-        CardGroup messages = new CardGroup(1, "messages", Translator.get(Keys.MessagesSettings))
-                .addToggle(Translator.get(Keys.ShowMessageID), "Show message ID", "Display message ID on bubbles", Keys.ShowMessageID, false, false, null)
-                .addToggle(Translator.get(Keys.ShowSeconds), "Show seconds", "Append :ss to message timestamps", ChatMessageCell.PREF_SHOW_SECONDS, false, false, null)
+        CardGroup messages = new CardGroup(1, "messages", Translator.get(Keys.MessagesSettings));
+        if (ConfigManager.showMessageId != null) {
+            messages.addToggle(Translator.get(Keys.ShowMessageID), "Show message ID", "Display message ID on bubbles", Keys.ShowMessageID, false, false, null);
+        }
+        messages.addToggle(Translator.get(Keys.ShowSeconds), "Show seconds", "Append :ss to message timestamps", ChatMessageCell.PREF_SHOW_SECONDS, false, false, null)
                 .addToggle(Translator.get(Keys.ShowReadTime), "Show read time", "Exact read time in private chats (within 7 days)", ShowReadTime.PREF_KEY, false, false, null)
                 .addToggle(Translator.get(Keys.MessageDetails), "Message details", "Show detailed metadata option in message menu", MessageDetails.PREF_KEY, false, false, null)
                 .addToggle(Translator.get(Keys.SaveEditsHistory), "Save edits history", "Keep previous versions of edited messages", Keys.SaveEditsHistory, false, false, null)
@@ -547,9 +576,11 @@ public class SettingsActivity {
         list.add(messages);
 
         CardGroup media = new CardGroup(1, "media", "Media & Stories")
-                .addToggle(Translator.get(Keys.PreventMedia), "Prevent deletion secret media", "Keep view-once media after opening", Keys.PreventMedia, false, false, null)
-                .addToggle(Translator.get(Keys.SecretMediaSave), "Enable secret media save", "Save self-destructing photos & videos", Keys.SecretMediaSave, false, false, null)
-                .addToggle(Translator.get(Keys.RemovesContentSaving), "Removes content saving", "Copy, save & screenshot in restricted chats", Keys.RemovesContentSaving, false, false, null)
+                .addToggle(Translator.get(Keys.PreventMedia), "Prevent deletion secret media", "Keep view-once media after opening", Keys.PreventMedia, false, false, null);
+        if (ConfigManager.secretMediaSave != null) {
+            media.addToggle(Translator.get(Keys.SecretMediaSave), "Enable secret media save", "Save self-destructing photos & videos", Keys.SecretMediaSave, false, false, null);
+        }
+        media.addToggle(Translator.get(Keys.RemovesContentSaving), "Removes content saving", "Copy, save & screenshot in restricted chats", Keys.RemovesContentSaving, false, false, null)
                 .addToggle(Translator.get(Keys.ForwardCopyAttribution), "Say where copy came from", "Append source chat when copying restricted messages", "ForwardCopyAttribution", true, false, null)
                 .addToggle(Translator.get(Keys.EnableSavingStories), "Enable saving stories", "Allow saving & screenshots of protected stories", Keys.EnableSavingStories, false, false, null)
                 .addToggle(Translator.get(Keys.DisableStories), "Disable stories", "Hide stories bar (also disables posting stories)", Keys.DisableStories, false, true, null)
@@ -583,14 +614,20 @@ public class SettingsActivity {
                 .addToggle(Translator.get(Keys.DisableProfileSwipeBack), "Disable profile swipe back", "Disable swipe-back on profiles", Keys.DisableProfileSwipeBack, false, false, null)
                 .addToggle(Translator.get(Keys.DisablePullUpNextChannel), "Disable pull up next channel", "Stop jumping to next channel at bottom", DisablePullUpNextChannel.PREF_KEY, false, false, null)
                 .addToggle(Translator.get(Keys.AlwaysShowDownloads), "Always show downloads", "Keep Downloads shortcut visible", AlwaysShowToolbarButtons.PREF_ALWAYS_DOWNLOADS, false, true, null)
-                .addToggle(Translator.get(Keys.AlwaysShowProxy), "Always show proxy button", "Keep Proxy shortcut visible", AlwaysShowToolbarButtons.PREF_ALWAYS_PROXY, false, true, null)
-                .addToggle(Translator.get(Keys.DisableNumberRounding), "Disable number rounding", "5.3K -> 5300", Keys.DisableNumberRounding, false, false, null)
-                .addToggle("Show User ID (My Profile)", "Show user id self", "Display ID under your name", "ShowUserIdSelf", false, false, null)
-                .addToggle("Show User ID (Other Profiles)", "Show user id other", "Display ID on others' profiles", "ShowUserIdOther", false, false, null)
-                .addToggle("Creation Date (Profile Menu)", "Account creation date menu", "Show approximate creation date in profile menu", "ShowCreationDateMenu", true, false, null)
-                .addToggle("Creation Date (Under Name)", "Account creation date profile", "Show creation year under profile name", "ShowCreationDateProfile", false, false, null)
-                .addAction(Translator.get(Keys.Calendar), "Calendar hijri persian gregorian", "Gregorian / Hijri / Persian", () -> showCalendarPicker(controller))
-                .addAction("My Colours & Emoji", "My colours emoji local appearance", "Local accent color ID & profile emoji", () -> showLocalAppearanceDialog())
+                .addToggle(Translator.get(Keys.AlwaysShowProxy), "Always show proxy button", "Keep Proxy shortcut visible", AlwaysShowToolbarButtons.PREF_ALWAYS_PROXY, false, true, null);
+        if (ConfigManager.disableNumberRounding != null) {
+            iface.addToggle(Translator.get(Keys.DisableNumberRounding), "Disable number rounding", "5.3K -> 5300", Keys.DisableNumberRounding, false, false, null);
+        }
+        if (ConfigManager.showUserID != null) {
+            iface.addToggle("Show User ID (My Profile)", "Show user id self", "Display ID under your name", "ShowUserIdSelf", false, false, null)
+                    .addToggle("Show User ID (Other Profiles)", "Show user id other", "Display ID on others' profiles", "ShowUserIdOther", false, false, null)
+                    .addToggle("Creation Date (Profile Menu)", "Account creation date menu", "Show approximate creation date in profile menu", "ShowCreationDateMenu", true, false, null)
+                    .addToggle("Creation Date (Under Name)", "Account creation date profile", "Show creation year under profile name", "ShowCreationDateProfile", false, false, null);
+        }
+        if (ConfigManager.customCalendar != null) {
+            iface.addAction(Translator.get(Keys.Calendar), "Calendar hijri persian gregorian", "Gregorian / Hijri / Persian", () -> showCalendarPicker(controller));
+        }
+        iface.addAction("My Colours & Emoji", "My colours emoji local appearance", "Local accent color ID & profile emoji", () -> showLocalAppearanceDialog())
                 .addAction(Translator.get(Keys.HideBottomTabs), "Hide bottom bar tabs", "Hide selected tabs (keeps at least one)", this::showHideTabsDialog);
         list.add(iface);
 
@@ -608,10 +645,14 @@ public class SettingsActivity {
 
         String lastUpdateCheck = UpdateCheck.lastCheckedMs() > 0
                 ? " · " + Translator.formatRelativeTime(UpdateCheck.lastCheckedMs()) : "";
-        CardGroup tools = new CardGroup(3, "tools", "Extras, Updates & Support")
-                .addToggle(Translator.get(Keys.FixTLError), "Hide TL error", "Suppress client TL error pop-ups", Keys.FixTLError, false, false, null)
-                .addToggle("Suspend Client Updates", "Hide update app", "Suppress update prompts until compat.json clears", Keys.HideUpdateApp, false, true, null)
-                .addAction(Translator.get(Keys.Language), "Language picker", "22 languages (Asia, Europe, Americas)", () -> showLanguagePicker(controller))
+        CardGroup tools = new CardGroup(3, "tools", "Extras, Updates & Support");
+        if (ConfigManager.fixTLError != null) {
+            tools.addToggle(Translator.get(Keys.FixTLError), "Hide TL error", "Suppress client TL error pop-ups", Keys.FixTLError, false, false, null);
+        }
+        if (ConfigManager.hideUpdateApp != null) {
+            tools.addToggle("Suspend Client Updates", "Hide update app", "Suppress update prompts until compat.json clears", Keys.HideUpdateApp, false, true, null);
+        }
+        tools.addAction(Translator.get(Keys.Language), "Language picker", "22 languages (Asia, Europe, Americas)", () -> showLanguagePicker(controller))
                 .addAction("Update Check Frequency", "Update frequency", updateFreqLabel() + lastUpdateCheck, () -> showUpdateFreqPicker(controller))
                 .addAction(Translator.get(Keys.CheckForUpdatesNow), "Check for updates", "Installed: v" + BuildConfig.VERSION_NAME, () -> UpdateCheck.checkNow(controller))
                 .addAction(Translator.get(Keys.SendLogs), "Send logs", HookHealth.report().split("\n")[0], () -> LogStore.shareLogs(context))
@@ -681,10 +722,11 @@ public class SettingsActivity {
         preview.setBackgroundColor(initial);
         box.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
 
-        EditText hex = new EditText(context);
-        hex.setHint("#0EA5E9");
-        hex.setText(String.format(Locale.US, "#%06X", (0xFFFFFF & initial)));
-        box.addView(hex);
+        EditText hex = makeEditText("#0EA5E9", String.format(Locale.US, "#%06X", (0xFFFFFF & initial)));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = dp(10);
+        box.addView(hex, hlp);
 
         TextView hLabel = makeText("Hue: " + Math.round(hsv[0]), 12, palette.textSecondary, false);
         SeekBar hBar = new SeekBar(context);
@@ -829,15 +871,15 @@ public class SettingsActivity {
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(10), dp(20), dp(10));
-        EditText colorInput = new EditText(context);
-        colorInput.setHint("Name color ID (0-20)");
-        colorInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        colorInput.setText(String.valueOf(LocalPeerAppearance.getColorId()));
-        EditText emojiInput = new EditText(context);
-        emojiInput.setHint("Local profile emoji (optional)");
-        emojiInput.setText(LocalPeerAppearance.getEmoji());
+        EditText colorInput = makeEditText("Name color ID (-1 = default, 0-20)",
+                String.valueOf(LocalPeerAppearance.getColorId()));
+        colorInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        EditText emojiInput = makeEditText("Local profile emoji (optional)", LocalPeerAppearance.getEmoji());
         box.addView(colorInput);
-        box.addView(emojiInput);
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        elp.topMargin = dp(10);
+        box.addView(emojiInput, elp);
         dialogBuilder()
                 .setTitle("My Colours & Emoji")
                 .setView(box)
@@ -959,9 +1001,8 @@ public class SettingsActivity {
     }
 
     private void showCustomRulesDialog() {
-        EditText input = new EditText(context);
-        input.setHint("One rule per line (# for comments)");
-        input.setText(ConfigPreferences.getString(AdBlock.PREF_CUSTOM_RULES));
+        EditText input = makeEditText("One rule per line (# for comments)",
+                ConfigPreferences.getString(AdBlock.PREF_CUSTOM_RULES));
         input.setMinLines(6);
         dialogBuilder()
                 .setTitle("Custom Ad & Scam Rules")
@@ -976,9 +1017,8 @@ public class SettingsActivity {
     }
 
     private void showRemoteUrlDialog() {
-        EditText input = new EditText(context);
-        input.setHint("https://example.com/adblock-rules.txt");
-        input.setText(ConfigPreferences.getString(AdListUpdater.PREF_REMOTE_URL));
+        EditText input = makeEditText("https://example.com/adblock-rules.txt",
+                ConfigPreferences.getString(AdListUpdater.PREF_REMOTE_URL));
         dialogBuilder()
                 .setTitle("Remote Ad List URL")
                 .setView(input)
@@ -1094,9 +1134,8 @@ public class SettingsActivity {
     }
 
     private void promptPassphrase(String title, PassphraseCb cb) {
-        EditText input = new EditText(context);
+        EditText input = makeEditText("Passphrase", "");
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint("Passphrase");
         dialogBuilder()
                 .setTitle(title)
                 .setView(input)
@@ -1133,7 +1172,7 @@ public class SettingsActivity {
 
     private void importSettings(SettingsController controller) {
         if (!(context instanceof Activity)) return;
-        SafFilePicker.openDocument((Activity) context, "application/json", uri -> {
+        SafFilePicker.openDocument((Activity) context, "*/*", uri -> {
             if (uri == null) return;
             new Thread(() -> {
                 try (InputStream in = context.getContentResolver().openInputStream(uri)) {
@@ -1220,6 +1259,27 @@ public class SettingsActivity {
         gd.setCornerRadius(radiusPx);
         if (stroke != Color.TRANSPARENT) gd.setStroke(1, stroke);
         return gd;
+    }
+
+    private EditText makeEditText(String hint, String initialText) {
+        EditText et = new EditText(context);
+        et.setHint(hint);
+        if (initialText != null) et.setText(initialText);
+        et.setTextColor(palette.textPrimary);
+        et.setHintTextColor(palette.textSecondary);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        et.setBackground(roundBox(palette.card, palette.cardStroke, dp(10)));
+        return et;
+    }
+
+    private int systemDimenPx(String name) {
+        try {
+            int id = context.getResources().getIdentifier(name, "dimen", "android");
+            return id > 0 ? context.getResources().getDimensionPixelSize(id) : 0;
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 
     private int dp(int v) {

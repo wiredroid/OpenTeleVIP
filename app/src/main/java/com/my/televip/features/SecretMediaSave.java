@@ -41,7 +41,7 @@ public class SecretMediaSave {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.MESSAGE_OBJECT), AutomationResolver.resolve("MessageObject", "isSecret", AutomationResolver.ResolverType.Method), new AbstractMethodHook() {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.secretMediaSave.isEnable()) param.setResult(false);
+                            if (ConfigManager.secretMediaSave != null && ConfigManager.secretMediaSave.isEnable()) param.setResult(false);
                         }
                     });
                 }
@@ -50,7 +50,7 @@ public class SecretMediaSave {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
                             try {
-                                if (ConfigManager.secretMediaSave.isEnable() && param.args[0] != null) {
+                                if (ConfigManager.secretMediaSave != null && ConfigManager.secretMediaSave.isEnable() && param.args[0] != null) {
                                     ChatMessageCell messageCell = new ChatMessageCell(param.args[0]);
                                     if (messageCell.getChatMessageCell() != null) {
                                         MessageObject messageObject = messageCell.getMessageObject();
@@ -79,7 +79,7 @@ public class SecretMediaSave {
                         protected void beforeMethod(MethodHookParam param) {
                             try {
                                 File saved = pathImage;
-                                if (ConfigManager.secretMediaSave.isEnable() && param.args[0] != null && saved != null) {
+                                if (ConfigManager.secretMediaSave != null && ConfigManager.secretMediaSave.isEnable() && param.args[0] != null && saved != null) {
                                     TLRPC.Message message = new TLRPC.Message(param.args[0]);
                                     // Once the file is gone (the client deletes viewed secret media,
                                     // or clears its cache) the client's own path is the right one.
@@ -102,7 +102,7 @@ public class SecretMediaSave {
                 }
 
 
-                if (ConfigManager.secretMediaSave.isEnable()) SecretMediaViewer.openMedia();
+                if (ConfigManager.secretMediaSave != null && ConfigManager.secretMediaSave.isEnable()) SecretMediaViewer.openMedia();
             }
         } catch (Throwable e){
             Logger.e(e);

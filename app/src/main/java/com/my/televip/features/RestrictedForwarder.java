@@ -109,6 +109,7 @@ public final class RestrictedForwarder {
             if (nf.getBoolean(owner.message)) return true;
         } catch (Throwable ignored) {
         }
+        RemovesContentSaving.setBypass(true);
         try {
             long dialogId = mo.getDialogId();
             if (dialogId != 0L) {
@@ -119,10 +120,15 @@ public final class RestrictedForwarder {
                     if (dialogId > 0) {
                         Method userNoFwd = XReflect.findMethodExactIfExists(mc.getClass(), "isUserNoForwards", long.class);
                         if (userNoFwd != null && Boolean.TRUE.equals(userNoFwd.invoke(mc, dialogId))) return true;
+                    } else {
+                        Method chatNoFwd = XReflect.findMethodExactIfExists(mc.getClass(), "isChatNoForwards", long.class);
+                        if (chatNoFwd != null && Boolean.TRUE.equals(chatNoFwd.invoke(mc, -dialogId))) return true;
                     }
                 }
             }
         } catch (Throwable ignored) {
+        } finally {
+            RemovesContentSaving.setBypass(false);
         }
         return false;
     }
@@ -258,6 +264,40 @@ public final class RestrictedForwarder {
 
     private static boolean sendLocalDocument(Class<?> smhClass, String path, long targetPeer,
                                              String caption, Object replyToTopMsg) {
+        int account = UserConfig.getSelectedAccount();
+        // Telegram 13.x: prepareSendingDocument(AccountInstance, String path, String originalPath, Uri uri, String caption, String mime, long dialogId, ...)
+        try {
+            Class<?> aiCls = XReflect.findClassIfExists("org.telegram.messenger.AccountInstance", Utils.classLoader);
+            Object ai = aiCls != null ? XReflect.callStaticMethod(aiCls, "getInstance", account) : null;
+            if (ai != null) {
+                for (Method m : smhClass.getDeclaredMethods()) {
+                    if (!"prepareSendingDocument".equals(m.getName())) continue;
+                    Class<?>[] p = m.getParameterTypes();
+                    if (p.length >= 12 && p[0] == aiCls && p[1] == String.class && p[2] == String.class && p[6] == long.class) {
+                        Object[] args = new Object[p.length];
+                        args[0] = ai;
+                        args[1] = path;
+                        args[2] = path;
+                        args[3] = null; // uri
+                        args[4] = caption;
+                        args[5] = null; // mime
+                        args[6] = targetPeer;
+                        args[7] = null; // replyToMsg
+                        if (replyToTopMsg != null && p[8].isInstance(replyToTopMsg)) args[8] = replyToTopMsg;
+                        for (int i = 9; i < p.length; i++) {
+                            if (p[i] == boolean.class) args[i] = (i == 12); // notify = true
+                            else if (p[i] == int.class) args[i] = 0;
+                            else if (p[i] == long.class) args[i] = 0L;
+                            else args[i] = null;
+                        }
+                        m.invoke(null, args);
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        // Legacy overload fallback
         try {
             for (Method m : smhClass.getDeclaredMethods()) {
                 if (!"prepareSendingDocument".equals(m.getName())) continue;

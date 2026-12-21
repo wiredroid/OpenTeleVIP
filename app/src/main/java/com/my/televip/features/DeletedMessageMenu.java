@@ -96,10 +96,16 @@ public final class DeletedMessageMenu {
                     protected void afterMethod(MethodHookParam param) {
                         if (!(param.thisObject instanceof android.view.View) || param.args[0] == null) return;
                         try {
+                            android.view.View view = (android.view.View) param.thisObject;
                             MessageObject mo = new MessageObject(param.args[0]);
-                            if (mo.getMessageOwner() != null
-                                    && (mo.getMessageOwner().getFlags() & ShowDeletedMessages.FLAG_DELETED) != 0) {
-                                ((android.view.View) param.thisObject).setVisibility(android.view.View.GONE);
+                            boolean deleted = mo.getMessageOwner() != null
+                                    && (mo.getMessageOwner().getFlags() & ShowDeletedMessages.FLAG_DELETED) != 0;
+                            if (deleted) {
+                                view.setTag(0x5456444C, Boolean.TRUE);
+                                view.setVisibility(android.view.View.GONE);
+                            } else if (Boolean.TRUE.equals(view.getTag(0x5456444C))) {
+                                view.setTag(0x5456444C, null);
+                                view.setVisibility(android.view.View.VISIBLE);
                             }
                         } catch (Throwable ignored) {
                         }

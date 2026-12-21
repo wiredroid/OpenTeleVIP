@@ -53,12 +53,12 @@ public class GhostMode {
                                     if (ClientChecker.check(ClientChecker.ClientType.Nagram)) {
                                         HideSeen.saveReadHistory(object);
                                     }
-                                    if (ConfigManager.hideOnline.isEnable()) {
+                                    if (ConfigManager.hideOnline != null && ConfigManager.hideOnline.isEnable()) {
                                         if (isOnlineRequest(object))
                                             XReflect.setBooleanField(object, AutomationResolver.resolve("TL_account$updateStatus", "offline", AutomationResolver.ResolverType.Field), true);
                                     }
 
-                                    if (ConfigManager.hideSeen.isEnable() && HideSeen.isReadMessageRequest(object)) {
+                                    if (ConfigManager.hideSeen != null && ConfigManager.hideSeen.isEnable() && HideSeen.isReadMessageRequest(object)) {
                                         HideSeen.recordLocalRead(object);
                                         // Only private/group readHistory expects TL_messages_affectedMessages;
                                         // channels, discussions and secret chats are simply dropped cleanly.
@@ -69,12 +69,12 @@ public class GhostMode {
                                         return;
                                     }
 
-                                    if (ConfigManager.hideTyping.isEnable() && HideTyping.isTypingRequest(object)) {
+                                    if (ConfigManager.hideTyping != null && ConfigManager.hideTyping.isEnable() && HideTyping.isTypingRequest(object)) {
                                         param.setResult(null);
                                         return;
                                     }
 
-                                    if (ConfigManager.hideStoryView.isEnable() && HideStoryRead.isReadStoriesRequest(object)) {
+                                    if (ConfigManager.hideStoryView != null && ConfigManager.hideStoryView.isEnable() && HideStoryRead.isReadStoriesRequest(object)) {
                                         param.setResult(null);
                                         return;
                                     }

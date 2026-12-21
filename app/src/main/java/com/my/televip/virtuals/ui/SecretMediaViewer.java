@@ -31,7 +31,7 @@ public class SecretMediaViewer {
                     @Override
                     protected void beforeMethod(MethodHookParam param) {
                         boolean secretMediaSave = ConfigManager.secretMediaSave != null && ConfigManager.secretMediaSave.isEnable();
-                        if (ConfigManager.preventMedia.isEnable() && !secretMediaSave) {
+                        if (ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable() && !secretMediaSave) {
                             // onOpen would tell the sender it was opened ("Mark as seen" does
                             // that now), and onClose would delete a view-once media.
                             param.args[2] = null;

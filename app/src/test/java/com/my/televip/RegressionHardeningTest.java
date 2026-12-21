@@ -134,4 +134,61 @@ public class RegressionHardeningTest {
         assertFalse(engine.matches("let's meet at 5pm for coffee", null, null));
         assertFalse(engine.matches("did you finish the homework?", null, null));
     }
+
+    @Test
+    public void moduleResourcesReadsFromZip() throws Exception {
+        java.io.File tmp = java.io.File.createTempFile("otv-test-", ".apk");
+        tmp.deleteOnExit();
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(tmp))) {
+            zos.putNextEntry(new java.util.zip.ZipEntry("compat.json"));
+            zos.write("{\"checked\":\"2026-12-22\",\"clients\":{}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new java.util.zip.ZipEntry("assets/adblock/builtin_rules.txt"));
+            zos.write("airdrop\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+        String compat = com.my.televip.utils.ModuleResources.readTextFromZip(tmp.getAbsolutePath(), "compat.json");
+        assertNotNull(compat);
+        assertTrue(compat.contains("2026-12-22"));
+        String rules = com.my.televip.utils.ModuleResources.readTextFromZip(tmp.getAbsolutePath(), "adblock/builtin_rules.txt");
+        assertNotNull(rules);
+        assertTrue(rules.contains("airdrop"));
+    }
+
+    @Test
+    public void clientCompatRegistryAlwaysHas17Clients() {
+        ClientCompatRegistry.loadFromJson("{\"checked\":\"2026-12-22\",\"clients\":{}}");
+        java.util.List<ClientCompatRegistry.ClientEntry> all = ClientCompatRegistry.getAllClients();
+        assertTrue("Expected >= 17 supported clients, got " + all.size(), all.size() >= 17);
+        assertNotNull(ClientCompatRegistry.getClient("org.telegram.messenger"));
+        assertNotNull(ClientCompatRegistry.getClient("tw.nekomimi.nekogram"));
+        assertNotNull(ClientCompatRegistry.getClient("ua.entaytion.entinygram"));
+    }
+
+    @Test
+    public void phoneProtectionFormatsAllPrivacyRules() {
+        assertEquals("Unknown", PhoneProtection.formatPrivacyRuleNames(null));
+        assertEquals("Unknown", PhoneProtection.formatPrivacyRuleNames(java.util.Collections.emptyList()));
+        assertEquals("Everyone", PhoneProtection.formatPrivacyRuleNames(
+                java.util.Collections.singletonList("TL_privacyValueAllowAll")));
+        assertEquals("My contacts", PhoneProtection.formatPrivacyRuleNames(
+                java.util.Collections.singletonList("TL_privacyValueAllowContacts")));
+        assertEquals("Nobody", PhoneProtection.formatPrivacyRuleNames(
+                java.util.Collections.singletonList("TL_privacyValueDisallowAll")));
+        assertEquals("Nobody (+exceptions)", PhoneProtection.formatPrivacyRuleNames(
+                java.util.Arrays.asList("TL_privacyValueAllowUsers", "TL_privacyValueDisallowAll")));
+    }
+
+    @Test
+    public void hijriDateFormatsCalendarWithoutCrash() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        // Should not throw IllegalArgumentException when passed a Calendar object
+        com.my.televip.features.HijriDate.formatDate(cal, "22 December 2026 10:30 AM");
+        assertTrue(true);
+    }
+
+    @Test
+    public void localPeerAppearanceDefaultIsOff() {
+        assertEquals(-1, com.my.televip.features.LocalPeerAppearance.getColorId());
+    }
 }

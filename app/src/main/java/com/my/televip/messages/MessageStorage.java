@@ -66,6 +66,7 @@ public class MessageStorage {
 
                         while (cursor.next()) {
                             NativeByteBuffer data = cursor.byteBufferValue(0);
+                            if (data == null || data.nativeByteBuffer == null) continue;
                             int mid = cursor.intValue(1);
                             long lastDialogId = cursor.longValue(2);
                             int msgDate = 0;
@@ -131,7 +132,7 @@ public class MessageStorage {
                             "INSERT OR IGNORE INTO messages_v2 (mid, uid, read_state, send_state, date, data, out, ttl, media, is_channel) VALUES (?, ?, 0, 0, ?, ?, 0, 0, 0, ?)");
                     for (DeletedMessageDatabase.Record r : records) {
                         if (r.data == null || r.data.length == 0) continue;
-                        if (r.account != account && r.account != 0) continue;
+                        if (r.account != account) continue;
                         ByteBuffer bb = ByteBuffer.allocateDirect(r.data.length);
                         bb.put(r.data);
                         bb.flip();

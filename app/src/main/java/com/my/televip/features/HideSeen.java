@@ -150,8 +150,8 @@ public class HideSeen {
     }
 
     public static boolean isReadMessageRequest(Object object) {
-        boolean privateHide = ConfigManager.hideSeenPrivateChat.isEnable();
-        boolean channelHide = ConfigManager.hideSeenChannel.isEnable();
+        boolean privateHide = ConfigManager.hideSeenPrivateChat != null && ConfigManager.hideSeenPrivateChat.isEnable();
+        boolean channelHide = ConfigManager.hideSeenChannel != null && ConfigManager.hideSeenChannel.isEnable();
 
         boolean readHistory;
         boolean readDiscussion;
@@ -290,7 +290,8 @@ public class HideSeen {
 
     public static void handleReadAfterSend(Object object) {
         try {
-            if (ConfigManager.hideSeen.isEnable() && ConfigManager.markReadAfterSend.isEnable()) {
+            if (ConfigManager.hideSeen != null && ConfigManager.hideSeen.isEnable()
+                    && ConfigManager.markReadAfterSend != null && ConfigManager.markReadAfterSend.isEnable()) {
                 TLRPC.InputPeer peer = extractPeerFromSendObject(object);
 
                 if (peer != null && peer.inputPeer != null) {

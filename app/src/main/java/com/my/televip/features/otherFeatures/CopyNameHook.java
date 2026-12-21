@@ -36,9 +36,13 @@ public class CopyNameHook {
                             if (simpleTextView.getSimpleTextView() != null) {
                                 simpleTextView.getSimpleTextView().setOnClickListener(v -> {
                                     if (simpleTextView.getText() != null) {
+                                        Context ctx = v.getContext();
                                         String name = Translator.get(Keys.Copied, simpleTextView.getText());
-                                        ((ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("clipboard", simpleTextView.getText()));
-                                        Toast.makeText(context, name, Toast.LENGTH_LONG).show();
+                                        ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                                        if (cm != null) {
+                                            cm.setPrimaryClip(ClipData.newPlainText("clipboard", simpleTextView.getText()));
+                                            Toast.makeText(ctx, name, Toast.LENGTH_LONG).show();
+                                        }
                                     }
                                 });
                             }

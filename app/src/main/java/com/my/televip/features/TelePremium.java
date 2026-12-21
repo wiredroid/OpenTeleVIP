@@ -97,11 +97,19 @@ public class TelePremium {
                                     } else if (name.contains("TL_messages_transcribeAudio")
                                             && param.args.length > 1 && param.args[1] != null) {
                                         final Object origDelegate = param.args[1];
-                                        Class<?> iface = origDelegate.getClass().getInterfaces().length > 0
-                                                ? origDelegate.getClass().getInterfaces()[0] : null;
+                                        Class<?> iface = ClassLoad.getClass(ClassNames.REQUEST_DELEGATE);
+                                        if (iface == null && origDelegate.getClass().getInterfaces().length > 0) {
+                                            iface = origDelegate.getClass().getInterfaces()[0];
+                                        }
                                         if (iface != null) {
                                             param.args[1] = java.lang.reflect.Proxy.newProxyInstance(
                                                     iface.getClassLoader(), new Class<?>[]{iface}, (proxy, method, args) -> {
+                                                        if (method.getDeclaringClass() == Object.class) {
+                                                            String mn = method.getName();
+                                                            if ("equals".equals(mn)) return args != null && args.length == 1 && proxy == args[0];
+                                                            if ("hashCode".equals(mn)) return System.identityHashCode(proxy);
+                                                            return "OpenTeleVIP$TranscribeDelegate";
+                                                        }
                                                         if (args != null && args.length >= 2 && args[1] != null) {
                                                             String err = String.valueOf(args[1]);
                                                             try {
@@ -128,20 +136,37 @@ public class TelePremium {
                                 }
                             }));
             // Keep colored folder tags enabled locally when Local Telegram Premium is ON.
+            // Telegram 13.x stores folderTags via MessagesController#setFolderTags(boolean).
             Class<?> mcCls = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
             if (mcCls != null) {
-                for (java.lang.reflect.Method m : mcCls.getDeclaredMethods()) {
-                    String n = m.getName();
-                    if ("isFolderTagsEnabled".equals(n) && m.getReturnType() == boolean.class) {
-                        HMethod.hookMethod(m, new AbstractMethodHook() {
-                            @Override
-                            protected void beforeMethod(MethodHookParam param) {
-                                if (ConfigManager.telegramPremium != null && ConfigManager.telegramPremium.isEnable()) {
-                                    param.setResult(true);
+                java.lang.reflect.Method setTags = XReflect.findMethodExactIfExists(mcCls, "setFolderTags", boolean.class);
+                if (setTags != null) {
+                    HMethod.hookMethod(setTags, new AbstractMethodHook() {
+                        @Override
+                        protected void beforeMethod(MethodHookParam param) {
+                            if (ConfigManager.telegramPremium == null || !ConfigManager.telegramPremium.isEnable()) return;
+                            boolean value = Boolean.TRUE.equals(param.args[0]);
+                            if (value) {
+                                com.my.televip.Configs.ConfigPreferences.putBoolean("LocalFolderTags", true);
+                            } else if (com.my.televip.Configs.ConfigPreferences.getBoolean("LocalFolderTags", false)) {
+                                // Only block server-driven resets; UI toggles still work via stack trace check
+                                StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+                                boolean fromUi = false;
+                                for (StackTraceElement el : stack) {
+                                    String cls = el.getClassName();
+                                    if (cls.contains("FiltersSetupActivity") || cls.contains("Folder")) {
+                                        fromUi = true;
+                                        break;
+                                    }
+                                }
+                                if (fromUi) {
+                                    com.my.televip.Configs.ConfigPreferences.putBoolean("LocalFolderTags", false);
+                                } else {
+                                    param.args[0] = true;
                                 }
                             }
-                        });
-                    }
+                        }
+                    });
                 }
             }
         } catch (Throwable t) {

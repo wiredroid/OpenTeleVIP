@@ -129,6 +129,20 @@ public final class ShowReadTime {
                                         AndroidUtilities.runOnUIThread(() -> {
                                             View v = cellRef.get();
                                             if (v != null) {
+                                                try {
+                                                    com.my.televip.virtuals.ui.Cells.ChatMessageCell cell =
+                                                            new com.my.televip.virtuals.ui.Cells.ChatMessageCell(v);
+                                                    com.my.televip.virtuals.messenger.MessageObject mo = cell.getMessageObject();
+                                                    if (mo != null && mo.getMessageObject() != null) {
+                                                        String mt = com.my.televip.obfuscate.AutomationResolver.resolve(
+                                                                "ChatMessageCell", "measureTime",
+                                                                com.my.televip.obfuscate.AutomationResolver.ResolverType.Method);
+                                                        Method m = XReflect.findMethodExactIfExists(
+                                                                v.getClass(), mt, mo.getMessageObject().getClass());
+                                                        if (m != null) m.invoke(v, mo.getMessageObject());
+                                                    }
+                                                } catch (Throwable ignored) {
+                                                }
                                                 v.requestLayout();
                                                 v.invalidate();
                                             }

@@ -5,7 +5,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
+import android.util.TypedValue;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.my.televip.BuildConfig;
@@ -23,6 +29,7 @@ import com.my.televip.reflect.XReflect;
 import com.my.televip.settings.controller.SettingsController;
 import com.my.televip.utils.Utils;
 import com.my.televip.virtuals.ActionBar.AlertDialog;
+import com.my.televip.virtuals.Theme;
 import com.my.televip.virtuals.messenger.BaseController;
 import com.my.televip.virtuals.messenger.MessagesController;
 import com.my.televip.virtuals.messenger.UserConfig;
@@ -34,12 +41,16 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * Phone number protection (v1.5.93+):
  * <ul>
- *   <li><b>Privacy check</b>: inspects phone visibility, find-by-number and call P2P rules, with
+ *   <li><b>Privacy check</b>: inspects phone visibility, find-by-number and call P2P rules via
+ *       both {@code ContactsController} cache and live {@code TL_account$getPrivacy} RPCs, with
  *       one-tap "Set all safe" (Nobody / My contacts / Nobody).</li>
  *   <li><b>Ask before number is shared</b>: guards outgoing messages containing your own phone
  *       number (≥ 7 digits), contact-share requests, and add-contact phone sharing.</li>
@@ -56,6 +67,10 @@ public final class PhoneProtection {
     private static final int PRIVACY_TYPE_P2P = 3;
     private static final int PRIVACY_TYPE_PHONE = 6;
     private static final int PRIVACY_TYPE_ADDED_BY_PHONE = 7;
+
+    private static final String KEY_PHONE = "TL_inputPrivacyKeyPhoneNumber";
+    private static final String KEY_ADDED_BY_PHONE = "TL_inputPrivacyKeyAddedByPhone";
+    private static final String KEY_P2P = "TL_inputPrivacyKeyPhoneP2P";
 
     private static volatile boolean initialized = false;
     private static final Set<Object> BYPASS_REQUESTS =
@@ -104,6 +119,52 @@ public final class PhoneProtection {
         if (msgDigits.length() < 7) return false;
         String tail = phoneDigits.length() > 7 ? phoneDigits.substring(phoneDigits.length() - 7) : phoneDigits;
         return msgDigits.contains(tail);
+    }
+
+    /** Pure helper: formats Telegram privacy rule class simple names into readable status text. */
+    public static String formatPrivacyRuleNames(List<String> ruleClassNames) {
+        if (ruleClassNames == null || ruleClassNames.isEmpty()) return "Unknown";
+        String base = null;
+        boolean hasExceptions = false;
+        for (String rn : ruleClassNames) {
+            if (rn == null || rn.isEmpty()) continue;
+            if (rn.contains("AllowUsers") || rn.contains("AllowChatParticipants")
+                    || rn.contains("DisallowUsers") || rn.contains("DisallowChatParticipants")) {
+                hasExceptions = true;
+                continue;
+            }
+            if (base == null) {
+                if (rn.contains("AllowAll")) base = "Everyone";
+                else if (rn.contains("AllowContacts")) base = "My contacts";
+                else if (rn.contains("DisallowAll")) base = "Nobody";
+                else if (rn.contains("AllowCloseFriends")) base = "Close friends";
+                else if (rn.contains("AllowPremium")) base = "Premium users";
+            }
+        }
+        if (base == null) return "Unknown";
+        return hasExceptions ? base + " (+exceptions)" : base;
+    }
+
+    private static String formatPrivacyRules(ArrayList<?> rules) {
+        if (rules == null || rules.isEmpty()) return "Unknown";
+        List<String> names = new ArrayList<>(rules.size());
+        for (Object rule : rules) {
+            if (rule != null) names.add(rule.getClass().getSimpleName());
+        }
+        return formatPrivacyRuleNames(names);
+    }
+
+    /**
+     * Resolves {@code TL_account} classes across both Telegram 11–13.x
+     * ({@code org.telegram.tgnet.tl.TL_account$<name>}) and legacy forks
+     * ({@code org.telegram.tgnet.TLRPC$TL_account_<name>}).
+     */
+    private static Class<?> findTlAccountClass(String simpleName) {
+        Class<?> modern = XReflect.findClassIfExists(
+                "org.telegram.tgnet.tl.TL_account$" + simpleName, Utils.classLoader);
+        if (modern != null) return modern;
+        return XReflect.findClassIfExists(
+                "org.telegram.tgnet.TLRPC$TL_account_" + simpleName, Utils.classLoader);
     }
 
     private static void hookOutgoingShareGuard() {
@@ -230,7 +291,6 @@ public final class PhoneProtection {
 
                 Activity activity = (Activity) param.thisObject;
                 String summary = describeApk(activity, data);
-                // Allow the running client's own updates and OpenTeleVIP itself without prompting.
                 if (summary != null && (summary.contains(Utils.pkgName) || summary.contains(BuildConfig.APPLICATION_ID))) {
                     return;
                 }
@@ -293,26 +353,166 @@ public final class PhoneProtection {
         }
     }
 
-    /** Shows the Privacy Check dialog with current exposure status and one-tap Safe Fix. */
+    /** Shows the Privacy Check dialog, fetching live rules from Telegram servers when needed. */
     public static void showPrivacyCheckDialog(Context context) {
         try {
             int account = UserConfig.getSelectedAccount();
-            String phoneStatus = describePrivacyRule(account, PRIVACY_TYPE_PHONE);
-            String findStatus = describePrivacyRule(account, PRIVACY_TYPE_ADDED_BY_PHONE);
-            String p2pStatus = describePrivacyRule(account, PRIVACY_TYPE_P2P);
+            triggerLoadPrivacySettings(account, false);
 
-            AlertDialog d = new AlertDialog(context);
-            d.setTitle("Privacy Check");
-            d.setMessage("• Phone number visible to: " + phoneStatus
-                    + "\n• Find me by phone number: " + findStatus
-                    + "\n• Call peer-to-peer (IP): " + p2pStatus
-                    + "\n\nRecommended safe settings: Nobody / My contacts / Nobody.");
-            d.setPositiveButton("Set all safe", AlertDialog.click(() -> applySafePrivacy(context, account)));
-            d.setNegativeButton(Translator.get(Keys.Cancel), null);
-            d.show();
+            final String[] statuses = {
+                    describePrivacyRule(account, PRIVACY_TYPE_PHONE),
+                    describePrivacyRule(account, PRIVACY_TYPE_ADDED_BY_PHONE),
+                    describePrivacyRule(account, PRIVACY_TYPE_P2P)
+            };
+            for (int i = 0; i < statuses.length; i++) {
+                if ("Unknown".equals(statuses[i])) statuses[i] = "Checking…";
+            }
+
+            boolean light = true;
+            try {
+                light = Theme.isLight();
+            } catch (Throwable ignored) {
+            }
+            int theme = light
+                    ? android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+                    : android.R.style.Theme_DeviceDefault_Dialog_Alert;
+
+            TextView body = new TextView(context);
+            body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            int padH = AndroidUtilities.dp(24);
+            int padV = AndroidUtilities.dp(14);
+            body.setPadding(padH, padV, padH, padV);
+            try {
+                body.setTextColor(Theme.getTextColor());
+            } catch (Throwable ignored) {
+            }
+            body.setText(buildPrivacyMessage(statuses));
+
+            android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(context, theme)
+                    .setTitle("Privacy Check")
+                    .setView(body)
+                    .setPositiveButton("Set all safe", (d, w) -> applySafePrivacy(context, account))
+                    .setNegativeButton(Translator.get(Keys.Cancel), null)
+                    .create();
+            dialog.setOnShowListener(d -> stylePlatformDialog(dialog));
+            dialog.show();
+
+            // Fetch all three privacy rules live from Telegram's servers and update the dialog in place.
+            fetchPrivacyRuleLive(account, PRIVACY_TYPE_PHONE, KEY_PHONE, status -> {
+                statuses[0] = status;
+                if (dialog.isShowing()) body.setText(buildPrivacyMessage(statuses));
+            });
+            fetchPrivacyRuleLive(account, PRIVACY_TYPE_ADDED_BY_PHONE, KEY_ADDED_BY_PHONE, status -> {
+                statuses[1] = status;
+                if (dialog.isShowing()) body.setText(buildPrivacyMessage(statuses));
+            });
+            fetchPrivacyRuleLive(account, PRIVACY_TYPE_P2P, KEY_P2P, status -> {
+                statuses[2] = status;
+                if (dialog.isShowing()) body.setText(buildPrivacyMessage(statuses));
+            });
         } catch (Throwable t) {
             Logger.e(t);
             Toast.makeText(context, "Could not inspect privacy rules on this client", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String buildPrivacyMessage(String[] statuses) {
+        return "• Phone number visible to: " + statuses[0]
+                + "\n• Find me by phone number: " + statuses[1]
+                + "\n• Call peer-to-peer (IP): " + statuses[2]
+                + "\n\nRecommended safe settings: Nobody / My contacts / Nobody.";
+    }
+
+    private static void stylePlatformDialog(android.app.AlertDialog dialog) {
+        try {
+            Window window = dialog.getWindow();
+            if (window != null) {
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(Theme.getBackgroundWhiteOrBlueColor());
+                bg.setCornerRadius(AndroidUtilities.dp(14));
+                window.setBackgroundDrawable(new InsetDrawable(bg, AndroidUtilities.dp(16)));
+            }
+            int accent = Theme.getTextBlueColor();
+            for (int which : new int[]{
+                    android.content.DialogInterface.BUTTON_POSITIVE,
+                    android.content.DialogInterface.BUTTON_NEGATIVE,
+                    android.content.DialogInterface.BUTTON_NEUTRAL}) {
+                Button btn = dialog.getButton(which);
+                if (btn != null) btn.setTextColor(accent);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void triggerLoadPrivacySettings(int account, boolean force) {
+        try {
+            Class<?> cc = XReflect.findClassIfExists("org.telegram.messenger.ContactsController", Utils.classLoader);
+            if (cc == null) return;
+            Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
+            Method load = XReflect.findMethodExactIfExists(cc, "loadPrivacySettings", boolean.class);
+            if (load != null) {
+                load.invoke(instance, force);
+                return;
+            }
+            Method load0 = XReflect.findMethodExactIfExists(cc, "loadPrivacySettings");
+            if (load0 != null) load0.invoke(instance);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void fetchPrivacyRuleLive(int account, int type, String inputKeySimpleName, Consumer<String> onResult) {
+        try {
+            Class<?> reqCls = findTlAccountClass("getPrivacy");
+            Class<?> keyCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$" + inputKeySimpleName, Utils.classLoader);
+            if (reqCls == null || keyCls == null) {
+                String fallback = describePrivacyRule(account, type);
+                AndroidUtilities.runOnUIThread(() -> onResult.accept("Unknown".equals(fallback) ? "Unavailable" : fallback));
+                return;
+            }
+            Object req = reqCls.getDeclaredConstructor().newInstance();
+            XReflect.setObjectField(req, "key", keyCls.getDeclaredConstructor().newInstance());
+            ConnectionsManager.getInstance(account).sendRequest(req, RequestDelegate.run((resp, err) -> {
+                String resultText;
+                if (err == null && resp != null) {
+                    try {
+                        @SuppressWarnings("unchecked")
+                        ArrayList<?> rules = (ArrayList<?>) XReflect.getObjectField(resp, "rules");
+                        cachePrivacyRules(account, type, rules);
+                        resultText = formatPrivacyRules(rules);
+                    } catch (Throwable t) {
+                        Logger.e(t);
+                        resultText = describePrivacyRule(account, type);
+                    }
+                } else {
+                    resultText = describePrivacyRule(account, type);
+                    if ("Unknown".equals(resultText)) resultText = "Unavailable";
+                }
+                final String finalText = resultText;
+                AndroidUtilities.runOnUIThread(() -> onResult.accept(finalText));
+            }));
+        } catch (Throwable t) {
+            Logger.e(t);
+            String fallback = describePrivacyRule(account, type);
+            AndroidUtilities.runOnUIThread(() -> onResult.accept("Unknown".equals(fallback) ? "Unavailable" : fallback));
+        }
+    }
+
+    private static void cachePrivacyRules(int account, int type, ArrayList<?> rules) {
+        if (rules == null) return;
+        try {
+            Class<?> cc = XReflect.findClassIfExists("org.telegram.messenger.ContactsController", Utils.classLoader);
+            if (cc == null) return;
+            Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
+            Method setRules = XReflect.findMethodExactIfExists(cc, "setPrivacyRules", ArrayList.class, int.class);
+            if (setRules != null) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        setRules.invoke(instance, rules, type);
+                    } catch (Throwable ignored) {
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -321,15 +521,34 @@ public final class PhoneProtection {
             int account = UserConfig.getSelectedAccount();
             String phone = describePrivacyRule(account, PRIVACY_TYPE_PHONE);
             String find = describePrivacyRule(account, PRIVACY_TYPE_ADDED_BY_PHONE);
-            if ("Everyone".equals(phone) || "Everyone".equals(find)) {
-                Context ctx = SettingsController.currentContext();
-                if (ctx != null) {
-                    Toast.makeText(ctx,
-                            "OpenTeleVIP Privacy: Your phone number may be exposed (" + phone + " / " + find + ")",
-                            Toast.LENGTH_LONG).show();
-                }
+            if ("Unknown".equals(phone) || "Unknown".equals(find)) {
+                fetchPrivacyRuleLive(account, PRIVACY_TYPE_PHONE, KEY_PHONE, p -> {
+                    if (p != null && p.startsWith("Everyone")) {
+                        notifyExposure(p, null);
+                    } else {
+                        fetchPrivacyRuleLive(account, PRIVACY_TYPE_ADDED_BY_PHONE, KEY_ADDED_BY_PHONE, f -> {
+                            if (f != null && f.startsWith("Everyone")) {
+                                notifyExposure(p, f);
+                            }
+                        });
+                    }
+                });
+                return;
+            }
+            if (phone.startsWith("Everyone") || find.startsWith("Everyone")) {
+                notifyExposure(phone, find);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void notifyExposure(String phone, String find) {
+        Context ctx = SettingsController.currentContext();
+        if (ctx != null) {
+            String detail = find == null ? phone : (phone + " / " + find);
+            Toast.makeText(ctx,
+                    "OpenTeleVIP Privacy: Your phone number may be exposed (" + detail + ")",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -341,42 +560,67 @@ public final class PhoneProtection {
             Method getRules = XReflect.findMethodExactIfExists(cc, "getPrivacyRules", int.class);
             if (getRules == null) return "Unknown";
             ArrayList<?> rules = (ArrayList<?>) getRules.invoke(instance, type);
-            if (rules == null || rules.isEmpty()) return "Unknown";
-            for (Object rule : rules) {
-                if (rule == null) continue;
-                String rn = rule.getClass().getSimpleName();
-                if (rn.contains("AllowAll")) return "Everyone";
-                if (rn.contains("AllowContacts")) return "My contacts";
-                if (rn.contains("DisallowAll")) return "Nobody";
-            }
+            return formatPrivacyRules(rules);
         } catch (Throwable ignored) {
+            return "Unknown";
         }
-        return "Unknown";
     }
 
     private static void applySafePrivacy(Context context, int account) {
-        try {
-            sendSetPrivacy(account, "TLRPC$TL_inputPrivacyKeyPhoneNumber", "TLRPC$TL_inputPrivacyValueDisallowAll");
-            sendSetPrivacy(account, "TLRPC$TL_inputPrivacyKeyAddedByPhone", "TLRPC$TL_inputPrivacyValueAllowContacts");
-            sendSetPrivacy(account, "TLRPC$TL_inputPrivacyKeyPhoneP2P", "TLRPC$TL_inputPrivacyValueDisallowAll");
-            Toast.makeText(context, "Safe privacy rules sent to Telegram", Toast.LENGTH_SHORT).show();
-        } catch (Throwable t) {
-            Logger.e(t);
-            Toast.makeText(context, "Failed to update privacy rules", Toast.LENGTH_SHORT).show();
-        }
+        final AtomicInteger remaining = new AtomicInteger(3);
+        final AtomicInteger succeeded = new AtomicInteger(0);
+        final String[] lastError = new String[1];
+        Runnable onEach = () -> {
+            if (remaining.decrementAndGet() == 0) {
+                triggerLoadPrivacySettings(account, true);
+                AndroidUtilities.runOnUIThread(() -> {
+                    int ok = succeeded.get();
+                    if (ok == 3) {
+                        Toast.makeText(context, "All 3 safe privacy rules applied", Toast.LENGTH_SHORT).show();
+                    } else if (ok > 0) {
+                        Toast.makeText(context, "Applied " + ok + "/3 safe privacy rules", Toast.LENGTH_LONG).show();
+                    } else {
+                        String msg = lastError[0] != null ? lastError[0] : "Failed to update privacy rules";
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        };
+        sendSetPrivacy(account, KEY_PHONE, "TL_inputPrivacyValueDisallowAll", succeeded, lastError, onEach);
+        sendSetPrivacy(account, KEY_ADDED_BY_PHONE, "TL_inputPrivacyValueAllowContacts", succeeded, lastError, onEach);
+        sendSetPrivacy(account, KEY_P2P, "TL_inputPrivacyValueDisallowAll", succeeded, lastError, onEach);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void sendSetPrivacy(int account, String keyClass, String ruleClass) throws Exception {
-        Class<?> reqCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$TL_account_setPrivacy", Utils.classLoader);
-        Class<?> keyCls = XReflect.findClassIfExists("org.telegram.tgnet." + keyClass, Utils.classLoader);
-        Class<?> ruleCls = XReflect.findClassIfExists("org.telegram.tgnet." + ruleClass, Utils.classLoader);
-        if (reqCls == null || keyCls == null || ruleCls == null) return;
-        Object req = reqCls.getDeclaredConstructor().newInstance();
-        XReflect.setObjectField(req, "key", keyCls.getDeclaredConstructor().newInstance());
-        ArrayList rules = (ArrayList) XReflect.getObjectField(req, "rules");
-        rules.add(ruleCls.getDeclaredConstructor().newInstance());
-        ConnectionsManager.getInstance(account).sendRequest(req, RequestDelegate.run((r, e) -> {}));
+    private static void sendSetPrivacy(int account, String keySimpleName, String ruleSimpleName,
+                                       AtomicInteger succeeded, String[] lastError, Runnable onDone) {
+        try {
+            Class<?> reqCls = findTlAccountClass("setPrivacy");
+            Class<?> keyCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$" + keySimpleName, Utils.classLoader);
+            Class<?> ruleCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$" + ruleSimpleName, Utils.classLoader);
+            if (reqCls == null || keyCls == null || ruleCls == null) {
+                lastError[0] = "Privacy RPC classes not found on this client";
+                onDone.run();
+                return;
+            }
+            Object req = reqCls.getDeclaredConstructor().newInstance();
+            XReflect.setObjectField(req, "key", keyCls.getDeclaredConstructor().newInstance());
+            ArrayList rules = (ArrayList) XReflect.getObjectField(req, "rules");
+            rules.add(ruleCls.getDeclaredConstructor().newInstance());
+            ConnectionsManager.getInstance(account).sendRequest(req, RequestDelegate.run((r, e) -> {
+                if (e == null) {
+                    succeeded.incrementAndGet();
+                } else {
+                    String errText = readStringField(e, "text");
+                    lastError[0] = errText != null ? ("Failed: " + errText) : "Failed to update privacy rules";
+                }
+                onDone.run();
+            }));
+        } catch (Throwable t) {
+            Logger.e(t);
+            lastError[0] = "Failed to update privacy rules";
+            onDone.run();
+        }
     }
 
     private static String readStringField(Object obj, String name) {

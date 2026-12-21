@@ -44,7 +44,7 @@ public class PreventMedia {
                             if (reportingRead) return;
                             // Opening it reports nothing: the sender is told only on "Mark as seen".
                             // With Prevent media off it opens as usual, timer and all, with Save.
-                            if (ConfigManager.preventMedia.isEnable()) param.setResult(null);
+                            if (ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable()) param.setResult(null);
                             // readNow false: a viewer is about to open it. Current builds show it
                             // in PhotoViewer, older ones in SecretMediaViewer (which also calls this).
                             Object message = messageArg(param.args);
@@ -59,7 +59,7 @@ public class PreventMedia {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.CHAT_ACTIVITY), AutomationResolver.resolve("ChatActivity", "sendSecretMediaDelete", AutomationResolver.ResolverType.Method), AutomationResolver.merge(AutomationResolver.resolveObject("sendSecretMediaDelete", new Class<?>[]{ClassLoad.getClass(ClassNames.MESSAGE_OBJECT)}), new AbstractMethodHook() {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.preventMedia.isEnable()) param.setResult(null);
+                            if (ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable()) param.setResult(null);
                         }
                     }));
                 }
@@ -83,7 +83,7 @@ public class PreventMedia {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.SECRET_MEDIA_VIEWER), AutomationResolver.resolve("SecretMediaViewer", "closePhoto", AutomationResolver.ResolverType.Method), AutomationResolver.merge(AutomationResolver.resolveObject("closePhoto", new Class<?>[]{boolean.class, boolean.class}), new AbstractMethodHook() {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.preventMedia.isEnable()) {
+                            if (ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable()) {
                                 // Belt and braces: the delete request is already blocked
                                 // above, so a build where onClose is renamed loses nothing.
                                 try {
@@ -102,7 +102,7 @@ public class PreventMedia {
                             ClassLoad.getClass(ClassNames.MESSAGES_STORAGE), AutomationResolver.resolve("MessagesStorage", "putMessages", AutomationResolver.ResolverType.Method), AutomationResolver.resolveObject("putMessages", new Class<?>[]{ClassLoad.getClass(ClassNames.TL_MESSAGES_MESSAGES), long.class, int.class, int.class, boolean.class, int.class, long.class}), new AbstractMethodHook() {
                                 @Override
                                 protected void beforeMethod(MethodHookParam param) {
-                                    if (!ConfigManager.preventMedia.isEnable() || KeptSecretMedia.isEmpty()) return;
+                                    if (ConfigManager.preventMedia == null || !ConfigManager.preventMedia.isEnable() || KeptSecretMedia.isEmpty()) return;
                                     Class<?> messagesClass = ClassLoad.getClass(ClassNames.TL_MESSAGES_MESSAGES);
                                     for (Object arg : param.args) {
                                         if (messagesClass != null && messagesClass.isInstance(arg)) {
@@ -210,7 +210,7 @@ public class PreventMedia {
         HMethod.hookMethod(found, new AbstractMethodHook() {
             @Override
             protected void beforeMethod(MethodHookParam param) {
-                if (ConfigManager.preventMedia.isEnable() && Boolean.TRUE.equals(param.args[5])) {
+                if (ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable() && Boolean.TRUE.equals(param.args[5])) {
                     param.args[5] = false;
                     KeptSecretMedia.add(KeptSecretMedia.accountOf(param.thisObject), (long) param.args[0], (int) param.args[1]);
                 }

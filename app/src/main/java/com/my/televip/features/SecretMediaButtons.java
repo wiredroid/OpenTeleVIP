@@ -86,7 +86,8 @@ public final class SecretMediaButtons {
                         protected void beforeMethod(MethodHookParam param) {
                             if (ConfigManager.preventMedia == null || !ConfigManager.preventMedia.isEnable()) return;
                             CharSequence cs = (CharSequence) param.args[0];
-                            if (cs != null && "delete and close".equalsIgnoreCase(cs.toString().trim())) {
+                            if (cs == null || cs.length() > 24) return;
+                            if ("delete and close".equalsIgnoreCase(cs.toString().trim())) {
                                 param.args[0] = "Close";
                             }
                         }
@@ -112,9 +113,10 @@ public final class SecretMediaButtons {
                                 if (owner == null || owner.message == null) return;
                                 int ttl = owner.message.getClass().getField("ttl").getInt(owner.message);
                                 if (ttl == Integer.MAX_VALUE || ttl > 0) {
-                                    Context ctx = com.my.televip.settings.controller.SettingsController.currentContext();
-                                    if (ctx != null) {
+                                    if (findViewer() != null) {
                                         showFor(param.args[0], ttl);
+                                    } else {
+                                        showInlineFloatingControls(param.args[0], ttl);
                                     }
                                 }
                             } catch (Throwable ignored) {
@@ -126,6 +128,63 @@ public final class SecretMediaButtons {
         } catch (Throwable t) {
             Logger.e(t);
         }
+    }
+
+    private static final String INLINE_TAG = "OpenTeleVIPInlineSecretBar";
+
+    /** Lightweight floating Save / Mark-as-seen bar for inline view-once voice & round-video notes. */
+    private static void showInlineFloatingControls(Object messageObject, int ttl) {
+        Handler handler = new Handler(Looper.getMainLooper());
+        handler.post(() -> {
+            try {
+                Context ctx = com.my.televip.settings.controller.SettingsController.currentContext();
+                if (!(ctx instanceof android.app.Activity)) return;
+                android.view.View root = ((android.app.Activity) ctx).findViewById(android.R.id.content);
+                if (!(root instanceof FrameLayout)) return;
+                FrameLayout content = (FrameLayout) root;
+                View old = content.findViewWithTag(INLINE_TAG);
+                if (old != null) content.removeView(old);
+
+                TLRPC.Message owner = new MessageObject(messageObject).getMessageOwner();
+                if (owner == null || owner.message == null) return;
+                int mid = owner.getID();
+                long dialogId = PreventMedia.dialogIdOf(messageObject);
+
+                LinearLayout row = new LinearLayout(ctx);
+                row.setTag(INLINE_TAG);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER);
+
+                TextView save = pill(ctx, Translator.get(Keys.Save));
+                save.setOnClickListener(v -> {
+                    save(v.getContext(), owner.message);
+                    content.removeView(row);
+                });
+                row.addView(save);
+
+                if (ConfigManager.preventMedia != null && ConfigManager.preventMedia.isEnable()
+                        && PreventMedia.canMarkSeen() && mid > 0) {
+                    TextView seen = pill(ctx, Translator.get(Keys.SecretMediaMarkSeen));
+                    seen.setOnClickListener(v -> {
+                        if (PreventMedia.markSeen(dialogId, mid, ttl)) {
+                            toast(v.getContext(), Translator.get(Keys.SecretMediaMarkedSeen));
+                        }
+                        content.removeView(row);
+                    });
+                    row.addView(seen);
+                }
+
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                lp.bottomMargin = dp(84);
+                content.addView(row, lp);
+                handler.postDelayed(() -> {
+                    if (row.getParent() == content) content.removeView(row);
+                }, 12_000L);
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     /**

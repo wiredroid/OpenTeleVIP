@@ -23,7 +23,7 @@ public class HidePinnedMessages {
                             AutomationResolver.resolve("ChatActivity", "createPinnedMessageView", AutomationResolver.ResolverType.Method), new AbstractMethodHook() {
                                 @Override
                                 protected void afterMethod(MethodHookParam param) {
-                                    if (ConfigManager.hidePinnedMessages.isEnable()) {
+                                    if (ConfigManager.hidePinnedMessages != null && ConfigManager.hidePinnedMessages.isEnable()) {
                                         View button = new ChatActivity(param.thisObject).getPinnedMessageView();
                                         if (button != null && button.getVisibility() != View.GONE)
                                             button.setVisibility(View.GONE);
@@ -35,7 +35,7 @@ public class HidePinnedMessages {
                             AutomationResolver.merge(AutomationResolver.resolveObject("updatePinnedMessageView", new Class<?>[]{boolean.class, int.class}), new AbstractMethodHook() {
                         @Override
                         protected void afterMethod(MethodHookParam param) {
-                            if (ConfigManager.hidePinnedMessages.isEnable()) {
+                            if (ConfigManager.hidePinnedMessages != null && ConfigManager.hidePinnedMessages.isEnable()) {
                                 View button = new ChatActivity(param.thisObject).getPinnedMessageView();
                                 if (button != null && button.getVisibility() != View.GONE)
                                     button.setVisibility(View.GONE);

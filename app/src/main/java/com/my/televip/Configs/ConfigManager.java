@@ -151,17 +151,19 @@ public class ConfigManager {
         for (ConfigItem item : items) {
             if (item == null) continue;
             if (item.getType() == ConfigItem.EXPANDABLE_SWITCH && item.getChildren() != null) {
+                boolean childMatched = false;
                 boolean anyChild = false;
                 for (ConfigItem child : item.getChildren()) {
                     if (child == null) continue;
                     if (key.equals(child.getKey())) {
                         child.setEnable(enabled);
                         if (enabled) runSafely(child::run);
+                        childMatched = true;
                         matched = true;
                     }
                     if (child.isEnable()) anyChild = true;
                 }
-                if (matched) {
+                if (childMatched) {
                     item.setEnable(anyChild);
                 }
             } else if (key.equals(item.getKey())) {

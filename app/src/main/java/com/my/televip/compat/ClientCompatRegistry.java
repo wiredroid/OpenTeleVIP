@@ -1,11 +1,10 @@
 package com.my.televip.compat;
 
+import com.my.televip.utils.ModuleResources;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -14,7 +13,8 @@ import java.util.Map;
 
 /**
  * Registry of supported Telegram clients and their verified versions loaded from bundled
- * {@code compat.json}. Used by the Supported Clients card and update compatibility checks.
+ * {@code compat.json} (via {@link ModuleResources}, with an embedded fallback so the list is
+ * never empty even under {@code InMemoryDexClassLoader}).
  */
 public final class ClientCompatRegistry {
 
@@ -40,6 +40,32 @@ public final class ClientCompatRegistry {
         }
     }
 
+    /** Embedded mirror of {@code compat.json} so Supported Clients never renders empty. */
+    private static final String FALLBACK_COMPAT_JSON =
+            "{\n"
+            + "  \"checked\": \"2026-12-22\",\n"
+            + "  \"module\": \"2.2.2\",\n"
+            + "  \"clients\": {\n"
+            + "    \"org.telegram.messenger\": { \"name\": \"Telegram\", \"ok\": [\"13.4.6\", \"13.3.1\"], \"broken\": [], \"url\": \"https://telegram.org/android\" },\n"
+            + "    \"org.telegram.messenger.web\": { \"name\": \"Telegram (Direct)\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://telegram.org/android\" },\n"
+            + "    \"tw.nekomimi.nekogram\": { \"name\": \"Nekogram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/Nekogram/Nekogram/releases\" },\n"
+            + "    \"uz.unnarsx.cherrygram\": { \"name\": \"Cherrygram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/arsLan4k1390/Cherrygram/releases\" },\n"
+            + "    \"ua.entaytion.entinygram\": { \"name\": \"EntinyGram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/entaytion/EntinyGram/releases\" },\n"
+            + "    \"org.forkgram.messenger\": { \"name\": \"Forkgram\", \"ok\": [\"13.4.7.0\"], \"broken\": [], \"url\": \"https://github.com/forkgram/TelegramAndroid/releases\" },\n"
+            + "    \"org.forkgram.classic\": { \"name\": \"Forkgram Classic\", \"ok\": [\"13.3.10.0\"], \"broken\": [], \"url\": \"https://github.com/forkgram/TelegramAndroid/releases\" },\n"
+            + "    \"ir.ilmili.telegraph\": { \"name\": \"Graph Messenger\", \"ok\": [\"13.4.6.2\"], \"broken\": [], \"url\": \"https://play.google.com/store/apps/details?id=ir.ilmili.telegraph\" },\n"
+            + "    \"com.iMe.android\": { \"name\": \"iMe\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://imem.app\" },\n"
+            + "    \"it.belloworld.mercurygram\": { \"name\": \"Mercurygram\", \"ok\": [\"13.2.2.1\"], \"broken\": [], \"url\": \"https://github.com/Mercurygram/Mercurygram/releases\" },\n"
+            + "    \"momo.gram\": { \"name\": \"Momogram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/Dicot0721/Momogram/releases\" },\n"
+            + "    \"xyz.nextalone.nagram\": { \"name\": \"Nagram\", \"ok\": [\"13.4.6\"], \"broken\": [], \"url\": \"https://github.com/NextAlone/Nagram/releases\" },\n"
+            + "    \"nu.gpu.nagramx\": { \"name\": \"NagramX\", \"ok\": [\"12.9.2\"], \"broken\": [], \"url\": \"https://github.com/risin42/NagramX/releases\" },\n"
+            + "    \"app.nicegram\": { \"name\": \"Nicegram\", \"ok\": [\"1.67.1\"], \"broken\": [], \"url\": \"https://nicegram.app\" },\n"
+            + "    \"org.telegram.plus\": { \"name\": \"Plus Messenger\", \"ok\": [\"13.2.2.2\"], \"broken\": [], \"url\": \"https://play.google.com/store/apps/details?id=org.telegram.plus\" },\n"
+            + "    \"org.telegram.group\": { \"name\": \"Turrit\", \"ok\": [\"1.9.0.5.1\"], \"broken\": [], \"url\": \"https://turrit.org\" },\n"
+            + "    \"com.xplus.messenger\": { \"name\": \"XPlus\", \"ok\": [\"13.3.2\"], \"broken\": [], \"url\": \"https://play.google.com/store/apps/details?id=com.xplus.messenger\" }\n"
+            + "  }\n"
+            + "}";
+
     private static volatile Map<String, ClientEntry> entries = Collections.emptyMap();
     private static volatile String checkedDate = "";
     private static volatile boolean loaded = false;
@@ -48,12 +74,16 @@ public final class ClientCompatRegistry {
     }
 
     public static synchronized void ensureLoaded() {
-        if (loaded) return;
-        loaded = true;
-        try (InputStream is = ClientCompatRegistry.class.getClassLoader().getResourceAsStream("compat.json")) {
-            if (is == null) return;
-            loadFromJson(readFully(is));
+        if (loaded && !entries.isEmpty()) return;
+        try {
+            String json = ModuleResources.readText("compat.json");
+            if (json != null && !json.trim().isEmpty()) {
+                loadFromJson(json);
+            }
         } catch (Throwable ignored) {
+        }
+        if (entries.isEmpty()) {
+            loadFromJson(FALLBACK_COMPAT_JSON);
         }
     }
 
@@ -76,8 +106,10 @@ public final class ClientCompatRegistry {
                 String url = o.optString("url", "https://telegram.org/android");
                 map.put(pkg, new ClientEntry(pkg, name, ok, broken, url));
             }
-            entries = Collections.unmodifiableMap(map);
-            loaded = true;
+            if (!map.isEmpty()) {
+                entries = Collections.unmodifiableMap(map);
+                loaded = true;
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -119,13 +151,5 @@ public final class ClientCompatRegistry {
             if (!s.isEmpty()) list.add(s);
         }
         return list;
-    }
-
-    private static String readFully(InputStream is) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096];
-        int n;
-        while ((n = is.read(buf)) != -1) out.write(buf, 0, n);
-        return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 }

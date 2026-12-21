@@ -55,7 +55,7 @@ final class MenuClicks {
                 return new CopyOnWriteArrayList<>();
             });
             for (Entry e : list) {
-                if (e.fragmentClass == fragmentClass && e.handler == handler) return;
+                if (e.fragmentClass == fragmentClass) return;
             }
             list.add(new Entry(fragmentClass, handler));
         } catch (Throwable t) {

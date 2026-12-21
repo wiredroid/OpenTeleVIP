@@ -85,14 +85,9 @@ public class AdBlock {
         java.util.List<String> combined = new java.util.ArrayList<>();
         try {
             if (com.my.televip.Configs.ConfigPreferences.getBoolean(PREF_USE_BUILTIN, true)) {
-                try (java.io.InputStream is = AdBlock.class.getClassLoader().getResourceAsStream("adblock/builtin_rules.txt")) {
-                    if (is != null) {
-                        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                        byte[] buf = new byte[4096];
-                        int n;
-                        while ((n = is.read(buf)) != -1) out.write(buf, 0, n);
-                        combined.addAll(AdFilterEngine.parseLines(new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8)));
-                    }
+                String builtinText = com.my.televip.utils.ModuleResources.readText("adblock/builtin_rules.txt");
+                if (builtinText != null && !builtinText.isEmpty()) {
+                    combined.addAll(AdFilterEngine.parseLines(builtinText));
                 }
             }
             String custom = com.my.televip.Configs.ConfigPreferences.getString(PREF_CUSTOM_RULES);
@@ -339,27 +334,37 @@ public class AdBlock {
             });
         }
 
-        // Hide pinned-ad bar in FragmentContextView when pinned message matches ad rules.
+        // Hide pinned-ad bar in ChatActivity when the current pinned message matches ad rules.
         try {
-            Class<?> fcv = XReflect.findClassIfExists("org.telegram.ui.Components.FragmentContextView",
-                    com.my.televip.utils.Utils.classLoader);
-            if (fcv != null) {
-                for (Method m : fcv.getDeclaredMethods()) {
-                    if (!"setMessageObject".equals(m.getName()) && !"updatePannel".equals(m.getName())
-                            && !"update".equals(m.getName())) continue;
+            Class<?> chatCls = ClassLoad.getClass(ClassNames.CHAT_ACTIVITY);
+            if (chatCls != null) {
+                String updatePinnedName = AutomationResolver.resolve("ChatActivity", "updatePinnedMessageView", AutomationResolver.ResolverType.Method);
+                for (Method m : chatCls.getDeclaredMethods()) {
+                    if (!updatePinnedName.equals(m.getName())) continue;
+                    Class<?>[] p = m.getParameterTypes();
+                    if (!((p.length == 1 && p[0] == boolean.class)
+                            || (p.length == 2 && p[0] == boolean.class && p[1] == int.class))) continue;
                     HMethod.hookMethod(m, new AbstractMethodHook() {
                         @Override
                         protected void afterMethod(MethodHookParam param) {
-                            if (!(param.thisObject instanceof android.view.View)) return;
+                            if (!enabled()) return;
                             try {
-                                java.lang.reflect.Field mf = fcv.getDeclaredField("currentMessageObject");
-                                mf.setAccessible(true);
-                                Object moObj = mf.get(param.thisObject);
+                                Object chatObj = param.thisObject;
+                                if (chatObj == null) return;
+                                java.lang.reflect.Field pidF = XReflect.findFieldIfExists(chatCls, "currentPinnedMessageId");
+                                if (pidF == null) return;
+                                int pinnedId = pidF.getInt(chatObj);
+                                if (pinnedId == 0) return;
+
+                                Object moObj = lookupPinnedMessage(chatCls, chatObj, pinnedId);
                                 if (moObj == null) return;
                                 com.my.televip.virtuals.messenger.MessageObject mo =
                                         new com.my.televip.virtuals.messenger.MessageObject(moObj);
                                 if (mo.getMessageOwner() != null && isMessageBlocked(mo.getMessageOwner().message)) {
-                                    ((android.view.View) param.thisObject).setVisibility(android.view.View.GONE);
+                                    android.view.View pinnedView = new com.my.televip.virtuals.ui.ChatActivity(chatObj).getPinnedMessageView();
+                                    if (pinnedView != null && pinnedView.getVisibility() != android.view.View.GONE) {
+                                        pinnedView.setVisibility(android.view.View.GONE);
+                                    }
                                 }
                             } catch (Throwable ignored) {
                             }
@@ -369,6 +374,38 @@ public class AdBlock {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static Object lookupPinnedMessage(Class<?> chatCls, Object chatObj, int pinnedId) {
+        try {
+            java.lang.reflect.Field pmF = XReflect.findFieldIfExists(chatCls, "pinnedMessageObjects");
+            if (pmF != null) {
+                Object map = pmF.get(chatObj);
+                if (map instanceof android.util.SparseArray) {
+                    Object mo = ((android.util.SparseArray<?>) map).get(pinnedId);
+                    if (mo != null) return mo;
+                } else if (map != null) {
+                    Method get = XReflect.findMethodExactIfExists(map.getClass(), "get", int.class);
+                    if (get != null) {
+                        Object mo = get.invoke(map, pinnedId);
+                        if (mo != null) return mo;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            java.lang.reflect.Field mdF = XReflect.findFieldIfExists(chatCls, "messagesDict");
+            if (mdF != null) {
+                Object arr = mdF.get(chatObj);
+                if (arr instanceof android.util.SparseArray[]) {
+                    android.util.SparseArray<?>[] dicts = (android.util.SparseArray<?>[]) arr;
+                    if (dicts.length > 0 && dicts[0] != null) return dicts[0].get(pinnedId);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static boolean enabled() {

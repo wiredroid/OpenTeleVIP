@@ -21,6 +21,7 @@ public class HidePhone {
 
     /** Real phone numbers cached before masking so PhoneProtection can detect accidental sharing. */
     private static final Map<Long, String> CACHED_PHONES = new ConcurrentHashMap<>();
+    private static final ThreadLocal<Boolean> IN_HOOK = new ThreadLocal<>();
 
     public static String getCachedPhone(long userId) {
         return CACHED_PHONES.get(userId);
@@ -34,14 +35,16 @@ public class HidePhone {
                 if (ClassLoad.getClass(ClassNames.USER_CONFIG) != null) {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.USER_CONFIG), AutomationResolver.resolve("UserConfig", "getClientUserId", AutomationResolver.ResolverType.Method), new AbstractMethodHook() {
                         @Override
-                        protected void beforeMethod(MethodHookParam param) {
+                        protected void afterMethod(MethodHookParam param) {
+                            if (Boolean.TRUE.equals(IN_HOOK.get())) return;
+                            IN_HOOK.set(Boolean.TRUE);
                             try {
                                 UserConfig userConfig = new UserConfig(param.thisObject);
                                 TLRPC.User user = userConfig.getCurrentUser();
                                 if (user != null && user.getUser() != null) {
                                     String phone = user.getPhone();
                                     if (phone != null && !phone.isEmpty()) {
-                                        long uid = userConfig.getClientUserId();
+                                        long uid = param.getResult() instanceof Long ? (Long) param.getResult() : 0L;
                                         if (uid != 0) CACHED_PHONES.putIfAbsent(uid, phone);
                                         if (ConfigManager.hidePhone != null && ConfigManager.hidePhone.isEnable()) {
                                             user.setPhone(null);
@@ -49,6 +52,8 @@ public class HidePhone {
                                     }
                                 }
                             } catch (Throwable ignored) {
+                            } finally {
+                                IN_HOOK.remove();
                             }
                         }
                     });

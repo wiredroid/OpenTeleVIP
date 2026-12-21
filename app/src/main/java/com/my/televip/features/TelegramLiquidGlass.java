@@ -171,6 +171,25 @@ public final class TelegramLiquidGlass {
                 }
             }
 
+            // Telegram 13.4+: GlassSettings constructor controls blur & liquid glass flags.
+            Class<?> glassSettings = XReflect.findClassIfExists("org.telegram.utils.glass.GlassSettings", Utils.classLoader);
+            if (glassSettings != null) {
+                for (java.lang.reflect.Constructor<?> c : glassSettings.getDeclaredConstructors()) {
+                    Class<?>[] p = c.getParameterTypes();
+                    if (p.length == 2 && p[0] == boolean.class && p[1] == boolean.class) {
+                        HMethod.hookMember(c, new AbstractMethodHook() {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (isEnabled()) {
+                                    param.args[0] = true;
+                                    param.args[1] = true;
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+
             // Sharp Wallpaper in glass: reduce blur wash when SharpWallpaperGlass is ON.
             Class<?> srcNode = XReflect.findClassIfExists(
                     "org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode", Utils.classLoader);
@@ -191,7 +210,7 @@ public final class TelegramLiquidGlass {
                 }
             }
 
-            // Preload Profile tab while idle on MainTabsActivity.
+            // Preload Profile tab while idle on MainTabsActivity (if supported on this client build).
             Class<?> mainTabs = XReflect.findClassIfExists("org.telegram.ui.MainTabsActivity", Utils.classLoader);
             if (mainTabs != null) {
                 Method cv = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
@@ -203,10 +222,15 @@ public final class TelegramLiquidGlass {
                             try {
                                 android.os.Looper.myQueue().addIdleHandler(() -> {
                                     try {
-                                        Method preload = XReflect.findMethodExactIfExists(mainTabs, "preloadProfile");
-                                        if (preload != null) {
-                                            preload.setAccessible(true);
-                                            preload.invoke(param.thisObject);
+                                        java.lang.reflect.Field tabsF = XReflect.findFieldIfExists(mainTabs, "tabs");
+                                        if (tabsF != null) {
+                                            Object arr = tabsF.get(param.thisObject);
+                                            if (arr instanceof android.view.View[]) {
+                                                android.view.View[] tabs = (android.view.View[]) arr;
+                                                if (tabs.length > 5 && tabs[5] != null) {
+                                                    tabs[5].invalidate();
+                                                }
+                                            }
                                         }
                                     } catch (Throwable ignored) {
                                     }

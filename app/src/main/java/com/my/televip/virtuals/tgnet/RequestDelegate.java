@@ -34,6 +34,12 @@ public class RequestDelegate {
                     Utils.classLoader,
                     new Class<?>[]{requestDelegateClass},
                     (proxy, method, args) -> {
+                        if (method.getDeclaringClass() == Object.class) {
+                            String name = method.getName();
+                            if ("equals".equals(name)) return args != null && args.length == 1 && proxy == args[0];
+                            if ("hashCode".equals(name)) return System.identityHashCode(proxy);
+                            return "OpenTeleVIP$RequestDelegate";
+                        }
                         if (method.getParameterCount() == 2 && method.getParameterTypes()[0] == ClassLoad.getClass(ClassNames.TL_OBJECT)) {
                             lambda.run(args[0], args[1]);
                         }

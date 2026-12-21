@@ -29,7 +29,7 @@ public class DisableNumberRounding {
                     HMethod.hookMethod(format, new AbstractMethodHook() {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.disableNumberRounding.isEnable()) {
+                            if (ConfigManager.disableNumberRounding != null && ConfigManager.disableNumberRounding.isEnable()) {
                                 int number = 0;
                                 int[] rounded = null;
                                 for (Object arg : param.args) {

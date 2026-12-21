@@ -21,7 +21,7 @@ public class DisableChannelSwipeBack {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.CHAT_ACTIVITY), AutomationResolver.resolve("ChatActivity", "isSwipeBackEnabled", AutomationResolver.ResolverType.Method), AutomationResolver.merge(AutomationResolver.resolveObject("isSwipeBackEnabled", new Class<?>[]{MotionEvent.class}), new AbstractMethodHook() {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.disableChannelSwipeBack.isEnable()) {
+                            if (ConfigManager.disableChannelSwipeBack != null && ConfigManager.disableChannelSwipeBack.isEnable()) {
                                 param.setResult(false);
                             }
                         }

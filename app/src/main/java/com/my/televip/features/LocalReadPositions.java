@@ -50,7 +50,7 @@ public final class LocalReadPositions {
                 if (!"processLoadedDialogs".equals(m.getName())) continue;
                 com.my.televip.hooks.HMethod.hookMethod(m, new com.my.televip.base.AbstractMethodHook() {
                     @Override
-                    protected void afterMethod(MethodHookParam param) {
+                    protected void beforeMethod(MethodHookParam param) {
                         if (com.my.televip.Configs.ConfigManager.hideSeen == null
                                 || !com.my.televip.Configs.ConfigManager.hideSeen.isEnable()) return;
                         int account = accountOfController(param.thisObject);
