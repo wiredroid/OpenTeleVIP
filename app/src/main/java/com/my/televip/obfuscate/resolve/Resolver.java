@@ -160,6 +160,11 @@ public final class Resolver {
         return methods.containsKey(methodSymbolId) || pendingMethods.contains(methodSymbolId);
     }
 
+    /** True if a field symbol has resolved, or is still in this run's queue. */
+    boolean isFieldResolvedOrPending(String fieldSymbolId) {
+        return fields.containsKey(fieldSymbolId) || pendingFields.contains(fieldSymbolId);
+    }
+
     /** True while a class symbol for this name is still waiting to be resolved in this run. */
     boolean pendingOrResolvable(String originalName) {
         return pendingClasses.contains(originalName);

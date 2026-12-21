@@ -7,7 +7,7 @@
 
 **Open-source (GPL-3.0) Xposed / Vector / LSPatch module for Telegram and its forks.**
 
-OpenTeleVIP (`io.github.wiredroid.opentelevip`, v2.2.3) builds on the last publicly available GPL-3.0 open-source release (**Re: TeleVIP v1.4**, derived from `mustafa1dev/TeleVip-LSPosed`) and cleanly re-implements the features introduced through v2.2.0 — completely free, local-first, with zero telemetry and zero paywalls.
+OpenTeleVIP (`io.github.wiredroid.opentelevip`, v2.2.4) builds on the last publicly available GPL-3.0 open-source release (**Re: TeleVIP v1.4**, derived from `mustafa1dev/TeleVip-LSPosed`) and cleanly re-implements the features introduced through v2.2.0 — completely free, local-first, with zero telemetry and zero paywalls.
 
 **[Download Latest Signed Release APK](https://github.com/wiredroid/OpenTeleVIP/releases/latest)**
 
@@ -34,7 +34,7 @@ Telegram, Telegram Direct, Nekogram, Cherrygram, EntinyGram, Forkgram, Forkgram 
 
 ## Install
 
-1. Download the signed `OpenTeleVIP-2.2.3.apk` from [Releases](https://github.com/wiredroid/OpenTeleVIP/releases/latest) (or from the LSPosed Module Repository once indexed).
+1. Download the signed `OpenTeleVIP-2.2.4.apk` from [Releases](https://github.com/wiredroid/OpenTeleVIP/releases/latest) (or from the LSPosed Module Repository once indexed).
 2. Install the APK on your Android 8.1+ device.
 3. Enable **OpenTeleVIP** in **Vector 2.2+** / **LSPosed 1.10+** (or **LSPatch 1.2+** in Local mode) and tick your Telegram client(s).
 4. Force-stop Telegram and reopen it. Open **Telegram Settings → OpenTeleVIP**.
@@ -49,6 +49,10 @@ $env:ANDROID_HOME = "C:\Users\Administrator\AppData\Local\Android\Sdk"
 ```
 
 For a signed release build, place `keystore.properties` (pointing to your `.jks`/`.pkcs12` keystore) in the repo root and run `.\gradlew.bat assembleRelease`.
+
+## Changelog
+
+- **v2.2.4**: Fixed missing OpenTeleVIP Settings row and R8-obfuscated hooks on official Google Play Store Telegram 13.4.6 (`org.telegram.messenger` build 74211 / `org.telegram.messenger.web` build 74219). Updated `TelegramFingerprints` (`VERSION = 31`) for removed debug strings, `DispatchQueue2`, `deferredIndexDatabase`, `AppGlobalConfig.storiesEntities`, `TextSettingsCell`, `ProfileActivity` single-view fields, `PhotoViewer`, `Browser`, and `SettingCell$Factory`, and wired v2.2.0+ features (`ContactsController`, `SendMessagesHelper`, `TranslateController`, `LiteMode`, `DialogsActivity`, `MainTabsActivity`) through `AutomationResolver`. Verified with `ClientApkTest` against official Telegram 13.4.6 ("Every feature reaches its code.").
 
 ## License
 

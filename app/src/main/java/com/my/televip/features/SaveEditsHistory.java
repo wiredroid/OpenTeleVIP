@@ -280,7 +280,9 @@ public class SaveEditsHistory {
                 }
 
                 // Capture edits the user makes to their own outgoing messages
-                Class<?> smhClass = XReflect.findClassIfExists("org.telegram.messenger.SendMessagesHelper", com.my.televip.utils.Utils.classLoader);
+                Class<?> smhClass = XReflect.findClassIfExists(
+                        AutomationResolver.resolve("org.telegram.messenger.SendMessagesHelper"),
+                        com.my.televip.utils.Utils.classLoader);
                 if (smhClass != null) {
                     for (Method m : smhClass.getDeclaredMethods()) {
                         if (!"editMessage".equals(m.getName())) continue;

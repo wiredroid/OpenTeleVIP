@@ -51,6 +51,14 @@ public final class OptionalSymbols {
         r.put("MessagesController#getSponsoredMessages",
                 "Nagram and NagramX return no sponsored posts from it themselves, which R8 leaves nothing of;"
                         + " the ad requests and their answers are still blocked");
+        r.put("SharedConfig#setNewAppVersionAvailable",
+                "inlined by R8 in Telegram 13.4+; SharedConfig#isAppUpdateAvailable still suppresses update prompts");
+        r.put("org.telegram.messenger.TranslateController",
+                "absent on some forks (e.g. Turrit); translation controls hide cleanly");
+        r.put("org.telegram.messenger.LiteMode",
+                "absent on legacy builds without LiteMode");
+        r.put("org.telegram.ui.MainTabsActivity",
+                "only present on Telegram 13+ builds with bottom-tab navigation");
         REASONS = Collections.unmodifiableMap(r);
     }
 

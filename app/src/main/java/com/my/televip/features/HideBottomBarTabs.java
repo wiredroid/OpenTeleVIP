@@ -75,7 +75,9 @@ public final class HideBottomBarTabs {
         if (initialized) return;
         initialized = true;
         try {
-            Class<?> mainTabs = XReflect.findClassIfExists("org.telegram.ui.MainTabsActivity", Utils.classLoader);
+            Class<?> mainTabs = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.MainTabsActivity"),
+                    Utils.classLoader);
             if (mainTabs == null) return;
             Method createView = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
             if (createView != null) {
@@ -86,6 +88,7 @@ public final class HideBottomBarTabs {
                     }
                 });
             }
+            int hookedNamed = 0;
             for (Method m : mainTabs.getDeclaredMethods()) {
                 String n = m.getName();
                 if ("checkUi_optionalTabsVisible".equals(n)
@@ -98,6 +101,22 @@ public final class HideBottomBarTabs {
                             applyHiddenTabs(param.thisObject);
                         }
                     });
+                    if (!"didReceivedNotification".equals(n)) hookedNamed++;
+                }
+            }
+            if (hookedNamed == 0) {
+                for (Method m : mainTabs.getDeclaredMethods()) {
+                    if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                            && m.getReturnType() == void.class
+                            && m.getParameterCount() == 1
+                            && m.getParameterTypes()[0] == boolean.class) {
+                        HMethod.hookMethod(m, new AbstractMethodHook() {
+                            @Override
+                            protected void afterMethod(MethodHookParam param) {
+                                applyHiddenTabs(param.thisObject);
+                            }
+                        });
+                    }
                 }
             }
         } catch (Throwable t) {
@@ -110,10 +129,39 @@ public final class HideBottomBarTabs {
         if (hidden.isEmpty() || mainTabsActivity == null) return;
         try {
             Field tabsArrField = XReflect.findFieldIfExists(mainTabsActivity.getClass(), "tabs");
+            if (tabsArrField == null) {
+                Field unique = null;
+                for (Field f : mainTabsActivity.getClass().getDeclaredFields()) {
+                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())
+                            && f.getType().isArray()
+                            && View.class.isAssignableFrom(f.getType().getComponentType())) {
+                        if (unique != null) {
+                            unique = null;
+                            break;
+                        }
+                        unique = f;
+                    }
+                }
+                if (unique != null) {
+                    unique.setAccessible(true);
+                    tabsArrField = unique;
+                }
+            }
             Field tabsViewField = XReflect.findFieldIfExists(mainTabsActivity.getClass(), "tabsView");
+            if (tabsViewField == null) {
+                for (Field f : mainTabsActivity.getClass().getDeclaredFields()) {
+                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())
+                            && ViewGroup.class.isAssignableFrom(f.getType())
+                            && findSetViewVisibleMethod(f.getType()) != null) {
+                        f.setAccessible(true);
+                        tabsViewField = f;
+                        break;
+                    }
+                }
+            }
             Object tabsViewObj = tabsViewField != null ? tabsViewField.get(mainTabsActivity) : null;
             Method setViewVisible = tabsViewObj != null
-                    ? XReflect.findMethodExactIfExists(tabsViewObj.getClass(), "setViewVisible", View.class, boolean.class, boolean.class)
+                    ? findSetViewVisibleMethod(tabsViewObj.getClass())
                     : null;
 
             Object arrObj = tabsArrField != null ? tabsArrField.get(mainTabsActivity) : null;
@@ -164,5 +212,25 @@ public final class HideBottomBarTabs {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static Method findSetViewVisibleMethod(Class<?> tabsViewClass) {
+        Method exact = XReflect.findMethodExactIfExists(tabsViewClass, "setViewVisible", View.class, boolean.class, boolean.class);
+        if (exact != null) return exact;
+        Method match = null;
+        for (Method m : tabsViewClass.getDeclaredMethods()) {
+            Class<?>[] p = m.getParameterTypes();
+            if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                    && m.getReturnType() == void.class
+                    && p.length == 3
+                    && p[0] == View.class
+                    && p[1] == boolean.class
+                    && p[2] == boolean.class) {
+                if (match != null) return null;
+                match = m;
+            }
+        }
+        if (match != null) match.setAccessible(true);
+        return match;
     }
 }

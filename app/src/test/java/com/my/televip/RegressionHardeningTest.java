@@ -199,4 +199,21 @@ public class RegressionHardeningTest {
     public void localPeerAppearanceDefaultIsOff() {
         assertEquals(-1, com.my.televip.features.LocalPeerAppearance.getColorId());
     }
+
+    @Test
+    public void fingerprintsVersionBumpedForTelegram1346() {
+        assertTrue(com.my.televip.obfuscate.resolve.TelegramFingerprints.VERSION >= 31);
+    }
+
+    @Test
+    public void profileActivityAsViewArrayHandlesNullArrayAndSingleView() {
+        assertEquals(null, com.my.televip.virtuals.ui.ProfileActivity.asViewArray(null));
+        Object[] existing = new Object[]{"a", "b"};
+        assertTrue(existing == com.my.televip.virtuals.ui.ProfileActivity.asViewArray(existing));
+        Object single = new Object();
+        Object[] wrapped = com.my.televip.virtuals.ui.ProfileActivity.asViewArray(single);
+        assertEquals(2, wrapped.length);
+        assertEquals(null, wrapped[0]);
+        assertTrue(single == wrapped[1]);
+    }
 }

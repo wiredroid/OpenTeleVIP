@@ -22,11 +22,18 @@ public class ProfileActivity {
     }
 
     public Object[] getNameTextView(){
-        return  (Object[]) XReflect.getObjectField(profileActivity, AutomationResolver.resolve("ProfileActivity", "nameTextView", AutomationResolver.ResolverType.Field));
+        return asViewArray(XReflect.getObjectField(profileActivity, AutomationResolver.resolve("ProfileActivity", "nameTextView", AutomationResolver.ResolverType.Field)));
     }
 
     public Object[] getOnlineTextView(){
-        return  (Object[]) XReflect.getObjectField(profileActivity, AutomationResolver.resolve("ProfileActivity", "onlineTextView", AutomationResolver.ResolverType.Field));
+        return asViewArray(XReflect.getObjectField(profileActivity, AutomationResolver.resolve("ProfileActivity", "onlineTextView", AutomationResolver.ResolverType.Field)));
+    }
+
+    /** Wraps Telegram 13.4+'s single view field into a 2-slot array so callers reading [1] work across versions. */
+    public static Object[] asViewArray(Object value) {
+        if (value == null) return null;
+        if (value instanceof Object[]) return (Object[]) value;
+        return new Object[]{null, value};
     }
 
     public ActionBarMenuItem getOtherItem(){

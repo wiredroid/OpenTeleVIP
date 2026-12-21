@@ -49,7 +49,9 @@ public final class RestrictedForwarder {
         if (initialized) return;
         initialized = true;
         try {
-            Class<?> smh = XReflect.findClassIfExists("org.telegram.messenger.SendMessagesHelper", Utils.classLoader);
+            Class<?> smh = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.messenger.SendMessagesHelper"),
+                    Utils.classLoader);
             if (smh == null) return;
             for (Method m : smh.getDeclaredMethods()) {
                 if (!"sendMessage".equals(m.getName())) continue;

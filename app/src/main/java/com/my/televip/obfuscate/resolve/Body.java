@@ -146,7 +146,7 @@ public interface Body {
     static Body touchesFieldSymbol(final String fieldSymbolId) {
         return (r, m) -> {
             DexClass.Field target = r.fields.get(fieldSymbolId);
-            if (target == null) return null;
+            if (target == null) return r.isFieldResolvedOrPending(fieldSymbolId) ? null : false;
             for (Refs.FieldRef f : Refs.of(r, m).fields) {
                 if (f.owner.equals(target.owner.descriptor) && f.name.equals(target.name())) return true;
             }

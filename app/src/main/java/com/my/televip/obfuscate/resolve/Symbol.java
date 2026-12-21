@@ -692,9 +692,9 @@ public abstract class Symbol {
 
                     @Override
                     public void field(int opcode, int i, boolean write) {
-                        if (!armed || !write) return;
+                        if (!armed || !write || !dex.fieldClass(i).equals(owner)) return;
                         armed = false;   // only the store the key leads to
-                        if (found[0] == null && dex.fieldClass(i).equals(owner)) found[0] = dex.fieldName(i);
+                        if (found[0] == null) found[0] = dex.fieldName(i);
                     }
                 });
                 DexClass.Field declared = found[0] == null ? null : cls.fieldNamed(found[0]);

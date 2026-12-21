@@ -446,7 +446,8 @@ public final class PhoneProtection {
 
     private static void triggerLoadPrivacySettings(int account, boolean force) {
         try {
-            Class<?> cc = XReflect.findClassIfExists("org.telegram.messenger.ContactsController", Utils.classLoader);
+            Class<?> cc = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
             if (cc == null) return;
             Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
             Method load = XReflect.findMethodExactIfExists(cc, "loadPrivacySettings", boolean.class);
@@ -500,7 +501,8 @@ public final class PhoneProtection {
     private static void cachePrivacyRules(int account, int type, ArrayList<?> rules) {
         if (rules == null) return;
         try {
-            Class<?> cc = XReflect.findClassIfExists("org.telegram.messenger.ContactsController", Utils.classLoader);
+            Class<?> cc = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
             if (cc == null) return;
             Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
             Method setRules = XReflect.findMethodExactIfExists(cc, "setPrivacyRules", ArrayList.class, int.class);
@@ -554,7 +556,8 @@ public final class PhoneProtection {
 
     private static String describePrivacyRule(int account, int type) {
         try {
-            Class<?> cc = XReflect.findClassIfExists("org.telegram.messenger.ContactsController", Utils.classLoader);
+            Class<?> cc = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
             if (cc == null) return "Unknown";
             Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
             Method getRules = XReflect.findMethodExactIfExists(cc, "getPrivacyRules", int.class);

@@ -52,37 +52,74 @@ public final class TelegramLiquidGlass {
         if (initialized) return;
         initialized = true;
         try {
-            Class<?> liteMode = XReflect.findClassIfExists("org.telegram.messenger.LiteMode", Utils.classLoader);
+            Class<?> liteMode = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.messenger.LiteMode"),
+                    Utils.classLoader);
             if (liteMode != null) {
+                AbstractMethodHook flagHook = new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        int flag = (int) param.args[0];
+                        if ((flag & FLAG_LIQUID_GLASS) != 0) {
+                            param.setResult(isEnabled());
+                        } else if ((flag & FLAG_CHAT_BLUR) != 0 && isEnabled()) {
+                            param.setResult(true);
+                        }
+                    }
+                };
+                int hookedFlagMethods = 0;
                 for (String methodName : new String[]{"isEnabled", "isEnabledSetting"}) {
                     Method m = XReflect.findMethodExactIfExists(liteMode, methodName, int.class);
                     if (m != null) {
-                        HMethod.hookMethod(m, new AbstractMethodHook() {
-                            @Override
-                            protected void beforeMethod(MethodHookParam param) {
-                                int flag = (int) param.args[0];
-                                if ((flag & FLAG_LIQUID_GLASS) != 0) {
-                                    param.setResult(isEnabled());
-                                } else if ((flag & FLAG_CHAT_BLUR) != 0 && isEnabled()) {
-                                    param.setResult(true);
-                                }
-                            }
-                        });
+                        HMethod.hookMethod(m, flagHook);
+                        hookedFlagMethods++;
                     }
                 }
-
-                Method isPowerSaver = XReflect.findMethodExactIfExists(liteMode, "isPowerSaverApplied");
-                if (isPowerSaver != null) {
-                    HMethod.hookMethod(isPowerSaver, new AbstractMethodHook() {
-                        @Override
-                        protected void beforeMethod(MethodHookParam param) {
-                            if (isEnabled()) param.setResult(false);
+                if (hookedFlagMethods == 0) {
+                    Method uniqueFlagMethod = null;
+                    for (Method m : liteMode.getDeclaredMethods()) {
+                        if (java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                                && m.getReturnType() == boolean.class
+                                && m.getParameterCount() == 1
+                                && m.getParameterTypes()[0] == int.class) {
+                            if (uniqueFlagMethod != null) {
+                                uniqueFlagMethod = null;
+                                break;
+                            }
+                            uniqueFlagMethod = m;
                         }
-                    });
+                    }
+                    if (uniqueFlagMethod != null) HMethod.hookMethod(uniqueFlagMethod, flagHook);
+                }
+
+                AbstractMethodHook powerHook = new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (isEnabled()) param.setResult(false);
+                    }
+                };
+                Method isPowerSaver = XReflect.findMethodExactIfExists(liteMode, "isPowerSaverApplied");
+                if (isPowerSaver == null) {
+                    Method uniquePowerMethod = null;
+                    for (Method m : liteMode.getDeclaredMethods()) {
+                        if (java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                                && m.getReturnType() == boolean.class
+                                && m.getParameterCount() == 0) {
+                            if (uniquePowerMethod != null) {
+                                uniquePowerMethod = null;
+                                break;
+                            }
+                            uniquePowerMethod = m;
+                        }
+                    }
+                    isPowerSaver = uniquePowerMethod;
+                }
+                if (isPowerSaver != null) {
+                    HMethod.hookMethod(isPowerSaver, powerHook);
                 }
             }
 
-            Class<?> sharedConfig = XReflect.findClassIfExists("org.telegram.messenger.SharedConfig", Utils.classLoader);
+            Class<?> sharedConfig = com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.SHARED_CONFIG);
             if (sharedConfig != null) {
                 Method perf = XReflect.findMethodExactIfExists(sharedConfig, "getDevicePerformanceClass");
                 if (perf != null) {
@@ -98,7 +135,9 @@ public final class TelegramLiquidGlass {
             }
 
             // Trigger glass invalidation on cold start so translucent tab bars render immediately.
-            Class<?> dialogs = XReflect.findClassIfExists("org.telegram.ui.DialogsActivity", Utils.classLoader);
+            Class<?> dialogs = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.DialogsActivity"),
+                    Utils.classLoader);
             if (dialogs != null) {
                 Method createView = XReflect.findMethodExactIfExists(dialogs, "createView", android.content.Context.class);
                 if (createView != null) {
@@ -211,7 +250,9 @@ public final class TelegramLiquidGlass {
             }
 
             // Preload Profile tab while idle on MainTabsActivity (if supported on this client build).
-            Class<?> mainTabs = XReflect.findClassIfExists("org.telegram.ui.MainTabsActivity", Utils.classLoader);
+            Class<?> mainTabs = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.MainTabsActivity"),
+                    Utils.classLoader);
             if (mainTabs != null) {
                 Method cv = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
                 if (cv != null) {

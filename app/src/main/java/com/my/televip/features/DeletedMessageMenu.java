@@ -120,7 +120,8 @@ public final class DeletedMessageMenu {
     private static void guardTranslateController() {
         try {
             Class<?> tc = com.my.televip.reflect.XReflect.findClassIfExists(
-                    "org.telegram.messenger.TranslateController", com.my.televip.utils.Utils.classLoader);
+                    AutomationResolver.resolve("org.telegram.messenger.TranslateController"),
+                    com.my.televip.utils.Utils.classLoader);
             if (tc == null) return;
             for (java.lang.reflect.Method m : tc.getDeclaredMethods()) {
                 String n = m.getName();

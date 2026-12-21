@@ -36,7 +36,9 @@ public final class ChatTranslate {
     public static boolean isSupported() {
         Boolean s = supported;
         if (s != null) return s;
-        boolean found = XReflect.findClassIfExists("org.telegram.messenger.TranslateController", Utils.classLoader) != null;
+        boolean found = XReflect.findClassIfExists(
+                com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.messenger.TranslateController"),
+                Utils.classLoader) != null;
         supported = found;
         return found;
     }
@@ -45,7 +47,9 @@ public final class ChatTranslate {
         if (initialized) return;
         initialized = true;
         try {
-            Class<?> tc = XReflect.findClassIfExists("org.telegram.messenger.TranslateController", Utils.classLoader);
+            Class<?> tc = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.messenger.TranslateController"),
+                    Utils.classLoader);
             if (tc == null) {
                 supported = false;
                 return;

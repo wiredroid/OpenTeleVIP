@@ -433,6 +433,40 @@ public final class Classes {
         };
     }
 
+    /** Declares a constructor taking these parameters in any order. */
+    public static Symbol.ClassFact hasConstructorAnyOrder(final String... params) {
+        return (r, c) -> {
+            String[] want = new String[params.length];
+            for (int i = 0; i < params.length; i++) {
+                want[i] = r.descriptor(params[i]);
+                if (want[i] == null) return null;
+            }
+            for (DexClass.Method m : c.methods) {
+                if (!m.isConstructor() || m.isStatic()) continue;
+                String[] actual = m.parameterTypes();
+                if (actual.length != want.length) continue;
+                boolean[] used = new boolean[actual.length];
+                boolean allMatch = true;
+                for (String w : want) {
+                    boolean found = false;
+                    for (int j = 0; j < actual.length; j++) {
+                        if (!used[j] && w.equals(actual[j])) {
+                            used[j] = true;
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        allMatch = false;
+                        break;
+                    }
+                }
+                if (allMatch) return true;
+            }
+            return false;
+        };
+    }
+
     /** Declares a field of this type; {@code isStatic} null means either. */
     public static Symbol.ClassFact hasField(final Boolean isStatic, final String type) {
         return (r, c) -> {

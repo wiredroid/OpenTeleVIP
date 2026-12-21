@@ -35,7 +35,9 @@ public final class AlwaysShowToolbarButtons {
         if (initialized) return;
         initialized = true;
         try {
-            Class<?> dialogs = XReflect.findClassIfExists("org.telegram.ui.DialogsActivity", Utils.classLoader);
+            Class<?> dialogs = XReflect.findClassIfExists(
+                    com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.DialogsActivity"),
+                    Utils.classLoader);
             if (dialogs == null) return;
             Method createView = XReflect.findMethodExactIfExists(dialogs, "createView", android.content.Context.class);
             if (createView != null) {
@@ -139,7 +141,9 @@ public final class AlwaysShowToolbarButtons {
                         Method present = XReflect.findMethodExactIfExists(dialogsActivity.getClass(),
                                 "presentFragment", com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.ACTION_BAR) == null
                                         ? Object.class
-                                        : XReflect.findClassIfExists("org.telegram.ui.ActionBar.BaseFragment", Utils.classLoader));
+                                        : XReflect.findClassIfExists(
+                                        com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.ActionBar.BaseFragment"),
+                                        Utils.classLoader));
                         if (present != null) {
                             present.invoke(dialogsActivity, frag);
                         }
