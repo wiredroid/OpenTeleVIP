@@ -279,7 +279,7 @@ public class SaveEditsHistory {
                     }
                 }
 
-                // Capture edits the user makes to their own outgoing messages
+                // Capture edits the user makes to their own outgoing messages (unobfuscated builds)
                 Class<?> smhClass = XReflect.findClassIfExists(
                         AutomationResolver.resolve("org.telegram.messenger.SendMessagesHelper"),
                         com.my.televip.utils.Utils.classLoader);
@@ -311,6 +311,51 @@ public class SaveEditsHistory {
                             }
                         });
                     }
+                }
+
+                // Capture outgoing edits across both R8-obfuscated and unobfuscated builds via TL_messages_editMessage
+                Class<?> cmClass = ClassLoad.getClass(ClassNames.CONNECTIONS_MANAGER);
+                if (cmClass != null) {
+                    HMethod.hookMethod(cmClass,
+                            AutomationResolver.resolve("ConnectionsManager", "sendRequestInternal", AutomationResolver.ResolverType.Method),
+                            AutomationResolver.merge(AutomationResolver.resolveObject("sendRequestInternal",
+                                    new Class<?>[]{ClassLoad.getClass(ClassNames.TL_OBJECT), ClassLoad.getClass(ClassNames.REQUEST_DELEGATE),
+                                            ClassLoad.getClass(ClassNames.REQUEST_DELEGATE_TIMESTAMP), ClassLoad.getClass(ClassNames.QUICK_ACK_DELEGATE),
+                                            ClassLoad.getClass(ClassNames.WRITE_TO_SOCKET_DELEGATE), int.class, int.class, int.class, boolean.class, int.class}),
+                                    new AbstractMethodHook() {
+                                        @Override
+                                        protected void beforeMethod(MethodHookParam param) {
+                                            if (!enabled() || param.args == null || param.args.length == 0) return;
+                                            Object req = param.args[0];
+                                            if (req == null || !req.getClass().getSimpleName().contains("TL_messages_editMessage")) return;
+                                            try {
+                                                Object peerObj = XReflect.getObjectField(req, "peer");
+                                                if (peerObj == null) return;
+                                                TLRPC.InputPeer ip = new TLRPC.InputPeer(peerObj);
+                                                long dialogId = 0L;
+                                                if (ip.getUser_id() != 0L) dialogId = ip.getUser_id();
+                                                else if (ip.getChat_id() != 0L) dialogId = -ip.getChat_id();
+                                                else if (ip.getChannel_id() != 0L) dialogId = -ip.getChannel_id();
+                                                int msgId = XReflect.getIntField(req, "id");
+                                                Object msgObj = XReflect.getObjectField(req, "message");
+                                                String newText = msgObj instanceof String ? (String) msgObj : null;
+                                                if (dialogId == 0L || msgId <= 0 || newText == null) return;
+                                                int account = UserConfig.getSelectedAccount();
+                                                long clientUserId = new BaseController(param.thisObject).getUserConfig().getClientUserId();
+                                                com.my.televip.virtuals.messenger.MessagesController mcWrap =
+                                                        com.my.televip.virtuals.messenger.MessagesController.getInstance(account);
+                                                if (mcWrap == null || mcWrap.getMessagesController() == null) return;
+                                                MessagesStorage ms = mcWrap.getMessagesStorage();
+                                                if (ms != null) {
+                                                    final long fid = dialogId;
+                                                    final int fmid = msgId;
+                                                    final String ftext = newText;
+                                                    ms.getStorageQueue().postRunnable(() -> saveSingleOldText(ms, clientUserId, fid, fmid, ftext));
+                                                }
+                                            } catch (Throwable ignored) {
+                                            }
+                                        }
+                                    }));
                 }
             }
         } catch (Throwable t) {

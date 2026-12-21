@@ -4,6 +4,7 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.base.AbstractMethodHook;
 import com.my.televip.hooks.HMethod;
 import com.my.televip.logging.Logger;
+import com.my.televip.obfuscate.AutomationResolver;
 import com.my.televip.reflect.XReflect;
 import com.my.televip.utils.Utils;
 
@@ -56,7 +57,9 @@ public final class ChatTranslate {
             }
             supported = true;
 
-            Method barEnabled = XReflect.findMethodExactIfExists(tc, "isChatTranslateEnabled");
+            String barName = AutomationResolver.resolve(
+                    "TranslateController", "isChatTranslateEnabled", AutomationResolver.ResolverType.Method);
+            Method barEnabled = XReflect.findMethodExactIfExists(tc, barName);
             if (barEnabled != null) {
                 HMethod.hookMethod(barEnabled, new AbstractMethodHook() {
                     @Override
@@ -68,7 +71,9 @@ public final class ChatTranslate {
                 });
             }
 
-            Method menuEnabled = XReflect.findMethodExactIfExists(tc, "isContextTranslateEnabled");
+            String menuName = AutomationResolver.resolve(
+                    "TranslateController", "isContextTranslateEnabled", AutomationResolver.ResolverType.Method);
+            Method menuEnabled = XReflect.findMethodExactIfExists(tc, menuName);
             if (menuEnabled != null) {
                 HMethod.hookMethod(menuEnabled, new AbstractMethodHook() {
                     @Override
@@ -80,7 +85,9 @@ public final class ChatTranslate {
                 });
             }
 
-            Method featureAvailable = XReflect.findMethodExactIfExists(tc, "isFeatureAvailable");
+            String availName = AutomationResolver.resolve(
+                    "TranslateController", "isFeatureAvailable", AutomationResolver.ResolverType.Method);
+            Method featureAvailable = XReflect.findMethodExactIfExists(tc, availName);
             if (featureAvailable != null) {
                 HMethod.hookMethod(featureAvailable, new AbstractMethodHook() {
                     @Override
@@ -94,7 +101,9 @@ public final class ChatTranslate {
                 });
             }
 
-            Method featureAvailableDialog = XReflect.findMethodExactIfExists(tc, "isFeatureAvailable", long.class);
+            String availDialogName = AutomationResolver.resolveOverload(
+                    "TranslateController", "isFeatureAvailableJ", "isFeatureAvailable");
+            Method featureAvailableDialog = XReflect.findMethodExactIfExists(tc, availDialogName, long.class);
             if (featureAvailableDialog != null) {
                 HMethod.hookMethod(featureAvailableDialog, new AbstractMethodHook() {
                     @Override
@@ -108,7 +117,9 @@ public final class ChatTranslate {
                 });
             }
 
-            Method toggleTranslating = XReflect.findMethodExactIfExists(tc, "toggleTranslatingDialog", long.class, boolean.class);
+            String toggleName = AutomationResolver.resolve(
+                    "TranslateController", "toggleTranslatingDialog", AutomationResolver.ResolverType.Method);
+            Method toggleTranslating = XReflect.findMethodExactIfExists(tc, toggleName, long.class, boolean.class);
             if (toggleTranslating != null) {
                 HMethod.hookMethod(toggleTranslating, new AbstractMethodHook() {
                     @Override
@@ -121,7 +132,9 @@ public final class ChatTranslate {
                 });
             }
 
-            Method isTranslating = XReflect.findMethodExactIfExists(tc, "isTranslatingDialog", long.class);
+            String isTransName = AutomationResolver.resolve(
+                    "TranslateController", "isTranslatingDialog", AutomationResolver.ResolverType.Method);
+            Method isTranslating = XReflect.findMethodExactIfExists(tc, isTransName, long.class);
             Method detectedLang = XReflect.findMethodExactIfExists(tc, "getDialogDetectedLanguage", long.class);
             if (isTranslating != null) {
                 HMethod.hookMethod(isTranslating, new AbstractMethodHook() {
@@ -151,7 +164,9 @@ public final class ChatTranslate {
                 });
             }
 
-            Method translateTo = XReflect.findMethodExactIfExists(tc, "getDialogTranslateTo", long.class);
+            String transToName = AutomationResolver.resolve(
+                    "TranslateController", "getDialogTranslateTo", AutomationResolver.ResolverType.Method);
+            Method translateTo = XReflect.findMethodExactIfExists(tc, transToName, long.class);
             if (translateTo != null) {
                 HMethod.hookMethod(translateTo, new AbstractMethodHook() {
                     @Override

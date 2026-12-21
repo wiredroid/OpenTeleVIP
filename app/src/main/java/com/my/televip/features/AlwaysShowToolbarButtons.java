@@ -7,6 +7,7 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.base.AbstractMethodHook;
 import com.my.televip.hooks.HMethod;
 import com.my.televip.logging.Logger;
+import com.my.televip.obfuscate.AutomationResolver;
 import com.my.televip.reflect.XReflect;
 import com.my.televip.utils.Utils;
 
@@ -49,7 +50,9 @@ public final class AlwaysShowToolbarButtons {
                     }
                 });
             }
-            Method updateProxy = XReflect.findMethodExactIfExists(dialogs, "updateProxyButton", boolean.class, boolean.class);
+            String updateProxyName = AutomationResolver.resolve(
+                    "DialogsActivity", "updateProxyButton", AutomationResolver.ResolverType.Method);
+            Method updateProxy = XReflect.findMethodExactIfExists(dialogs, updateProxyName, boolean.class, boolean.class);
             if (updateProxy != null) {
                 HMethod.hookMethod(updateProxy, new AbstractMethodHook() {
                     @Override
@@ -58,13 +61,17 @@ public final class AlwaysShowToolbarButtons {
                     }
                 });
             }
-            Method checkDownloads = XReflect.findMethodExactIfExists(dialogs, "checkUi_itemDownloadsVisibility");
+            String checkDownloadsName = AutomationResolver.resolve(
+                    "DialogsActivity", "checkUi_itemDownloadsVisibility", AutomationResolver.ResolverType.Method);
+            Method checkDownloads = XReflect.findMethodExactIfExists(dialogs, checkDownloadsName);
             if (checkDownloads != null) {
                 HMethod.hookMethod(checkDownloads, new AbstractMethodHook() {
                     @Override
                     protected void beforeMethod(MethodHookParam param) {
                         if (ConfigPreferences.getBoolean(PREF_ALWAYS_DOWNLOADS, false) && !isSearching(param.thisObject)) {
-                            setBooleanField(param.thisObject, "downloadsItemVisible", true);
+                            String visField = AutomationResolver.resolve(
+                                    "DialogsActivity", "downloadsItemVisible", AutomationResolver.ResolverType.Field);
+                            setBooleanField(param.thisObject, visField, true);
                         }
                     }
                 });
@@ -113,21 +120,29 @@ public final class AlwaysShowToolbarButtons {
             // Legacy forks already have proxyItem
             if (XReflect.findFieldIfExists(dialogsActivity.getClass(), "proxyItem") != null) return;
             Field abField = XReflect.findFieldIfExists(dialogsActivity.getClass(), "actionBar");
-            Field pdField = XReflect.findFieldIfExists(dialogsActivity.getClass(), "proxyDrawable");
+            String pdName = AutomationResolver.resolve(
+                    "DialogsActivity", "proxyDrawable", AutomationResolver.ResolverType.Field);
+            Field pdField = XReflect.findFieldIfExists(dialogsActivity.getClass(), pdName);
             if (abField == null || pdField == null) return;
             Object actionBar = abField.get(dialogsActivity);
             Object proxyDrawable = pdField.get(dialogsActivity);
             if (actionBar == null || !(proxyDrawable instanceof Drawable)) return;
 
-            Method createMenu = XReflect.findMethodExactIfExists(actionBar.getClass(), "createMenu");
+            String createMenuName = AutomationResolver.resolve(
+                    "ActionBar", "createMenu", AutomationResolver.ResolverType.Method);
+            Method createMenu = XReflect.findMethodExactIfExists(actionBar.getClass(), createMenuName);
             if (createMenu == null) return;
             Object menu = createMenu.invoke(actionBar);
             if (menu == null) return;
 
-            Method getItem = XReflect.findMethodExactIfExists(menu.getClass(), "getItem", int.class);
+            String getItemName = AutomationResolver.resolve(
+                    "ActionBarMenu", "getItem", AutomationResolver.ResolverType.Method);
+            Method getItem = XReflect.findMethodExactIfExists(menu.getClass(), getItemName, int.class);
             if (getItem != null && getItem.invoke(menu, PROXY_MENU_ID) != null) return;
 
-            Method addItem = XReflect.findMethodExactIfExists(menu.getClass(), "addItem", int.class, Drawable.class);
+            String addItemName = AutomationResolver.resolveOverload(
+                    "ActionBarMenu", "addItemID", "addItem");
+            Method addItem = XReflect.findMethodExactIfExists(menu.getClass(), addItemName, int.class, Drawable.class);
             if (addItem == null) return;
             Object added = addItem.invoke(menu, PROXY_MENU_ID, proxyDrawable);
             if (added instanceof View) {
@@ -138,12 +153,11 @@ public final class AlwaysShowToolbarButtons {
                         Class<?> proxyAct = XReflect.findClassIfExists("org.telegram.ui.ProxyListActivity", Utils.classLoader);
                         if (proxyAct == null) return;
                         Object frag = proxyAct.getDeclaredConstructor().newInstance();
+                        Class<?> bfClass = XReflect.findClassIfExists(
+                                com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.ActionBar.BaseFragment"),
+                                Utils.classLoader);
                         Method present = XReflect.findMethodExactIfExists(dialogsActivity.getClass(),
-                                "presentFragment", com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.ACTION_BAR) == null
-                                        ? Object.class
-                                        : XReflect.findClassIfExists(
-                                        com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.ActionBar.BaseFragment"),
-                                        Utils.classLoader));
+                                "presentFragment", bfClass != null ? bfClass : Object.class);
                         if (present != null) {
                             present.invoke(dialogsActivity, frag);
                         }
@@ -159,9 +173,15 @@ public final class AlwaysShowToolbarButtons {
     private static void apply(Object dialogsActivity) {
         if (dialogsActivity == null || isSearching(dialogsActivity)) return;
         if (ConfigPreferences.getBoolean(PREF_ALWAYS_DOWNLOADS, false)) {
-            setBooleanField(dialogsActivity, "downloadsItemVisible", true);
-            invokeNoArg(dialogsActivity, "checkUi_itemDownloadsVisibility");
-            showItemField(dialogsActivity, "downloadsItem");
+            String visField = AutomationResolver.resolve(
+                    "DialogsActivity", "downloadsItemVisible", AutomationResolver.ResolverType.Field);
+            String checkMethod = AutomationResolver.resolve(
+                    "DialogsActivity", "checkUi_itemDownloadsVisibility", AutomationResolver.ResolverType.Method);
+            String itemField = AutomationResolver.resolve(
+                    "DialogsActivity", "downloadsItem", AutomationResolver.ResolverType.Field);
+            setBooleanField(dialogsActivity, visField, true);
+            invokeNoArg(dialogsActivity, checkMethod);
+            showItemField(dialogsActivity, itemField);
         }
         if (ConfigPreferences.getBoolean(PREF_ALWAYS_PROXY, false)) {
             setBooleanField(dialogsActivity, "proxyItemVisible", true);

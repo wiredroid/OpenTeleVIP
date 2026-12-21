@@ -4,6 +4,7 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.base.AbstractMethodHook;
 import com.my.televip.hooks.HMethod;
 import com.my.televip.logging.Logger;
+import com.my.televip.obfuscate.AutomationResolver;
 import com.my.televip.reflect.XReflect;
 import com.my.televip.utils.Utils;
 
@@ -31,8 +32,21 @@ public final class DisablePullUpNextChannel {
         if (initialized) return;
         initialized = true;
         try {
-            Class<?> drawable = XReflect.findClassIfExists("org.telegram.ui.ChatPullingDownDrawable", Utils.classLoader);
+            Class<?> drawable = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.ui.ChatPullingDownDrawable"),
+                    Utils.classLoader);
             if (drawable == null) return;
+            String nextName = AutomationResolver.resolve(
+                    "ChatPullingDownDrawable", "getNextUnreadDialog", AutomationResolver.ResolverType.Method);
+            Method getNext = XReflect.findMethodExactIfExists(drawable, nextName, long.class, int.class, int.class, boolean.class, int[].class);
+            if (getNext != null) {
+                HMethod.hookMethod(getNext, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (isEnabled()) param.setResult(null);
+                    }
+                });
+            }
             Method needDraw = XReflect.findMethodExactIfExists(drawable, "needDrawBottomPanel");
             if (needDraw != null) {
                 HMethod.hookMethod(needDraw, new AbstractMethodHook() {
@@ -42,6 +56,7 @@ public final class DisablePullUpNextChannel {
                     }
                 });
             }
+            boolean hookedDraw = false;
             for (Method m : drawable.getDeclaredMethods()) {
                 String n = m.getName();
                 if ("draw".equals(n) && m.getReturnType() == void.class) {
@@ -51,6 +66,7 @@ public final class DisablePullUpNextChannel {
                             if (isEnabled()) param.setResult(null);
                         }
                     });
+                    hookedDraw = true;
                 } else if ("runOnAnimationFinish".equals(n) && m.getParameterCount() == 1) {
                     HMethod.hookMethod(m, new AbstractMethodHook() {
                         @Override
@@ -71,6 +87,22 @@ public final class DisablePullUpNextChannel {
                             }
                         }
                     });
+                }
+            }
+            if (!hookedDraw) {
+                for (Method m : drawable.getDeclaredMethods()) {
+                    Class<?>[] p = m.getParameterTypes();
+                    if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                            && m.getReturnType() == void.class
+                            && p.length >= 1
+                            && p[0] == android.graphics.Canvas.class) {
+                        HMethod.hookMethod(m, new AbstractMethodHook() {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (isEnabled()) param.setResult(null);
+                            }
+                        });
+                    }
                 }
             }
         } catch (Throwable t) {

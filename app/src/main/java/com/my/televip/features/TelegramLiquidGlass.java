@@ -6,6 +6,7 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.base.AbstractMethodHook;
 import com.my.televip.hooks.HMethod;
 import com.my.televip.logging.Logger;
+import com.my.televip.obfuscate.AutomationResolver;
 import com.my.televip.reflect.XReflect;
 import com.my.televip.utils.Utils;
 
@@ -121,7 +122,9 @@ public final class TelegramLiquidGlass {
 
             Class<?> sharedConfig = com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.SHARED_CONFIG);
             if (sharedConfig != null) {
-                Method perf = XReflect.findMethodExactIfExists(sharedConfig, "getDevicePerformanceClass");
+                String perfName = AutomationResolver.resolve(
+                        "SharedConfig", "getDevicePerformanceClass", AutomationResolver.ResolverType.Method);
+                Method perf = XReflect.findMethodExactIfExists(sharedConfig, perfName);
                 if (perf != null) {
                     HMethod.hookMethod(perf, new AbstractMethodHook() {
                         @Override
@@ -164,13 +167,17 @@ public final class TelegramLiquidGlass {
             }
 
             // Glass Message Bubbles: translucent bubble fill while keeping text/media opaque.
-            for (String clsName : new String[]{
-                    "org.telegram.ui.ActionBar.MessageDrawable",
-                    "org.telegram.ui.ActionBar.Theme$MessageDrawable"}) {
+            String resolvedMd = com.my.televip.obfuscate.AutomationResolver.resolve(
+                    "org.telegram.ui.ActionBar.Theme$MessageDrawable");
+            java.util.LinkedHashSet<String> mdCandidates = new java.util.LinkedHashSet<>();
+            mdCandidates.add("org.telegram.ui.ActionBar.MessageDrawable");
+            mdCandidates.add(resolvedMd);
+            for (String clsName : mdCandidates) {
                 Class<?> md = XReflect.findClassIfExists(clsName, Utils.classLoader);
                 if (md == null) continue;
+                Method getPaint = XReflect.findMethodExactIfExists(md, "getPaint");
                 Method draw = XReflect.findMethodExactIfExists(md, "draw", android.graphics.Canvas.class);
-                if (draw != null) {
+                if (getPaint != null && draw != null) {
                     HMethod.hookMethod(draw, new AbstractMethodHook() {
                         private final ThreadLocal<Integer> savedAlpha = new ThreadLocal<>();
 
@@ -178,9 +185,7 @@ public final class TelegramLiquidGlass {
                         protected void beforeMethod(MethodHookParam param) {
                             if (!isEnabled() || !ConfigPreferences.getBoolean(PREF_GLASS_BUBBLES, false)) return;
                             try {
-                                java.lang.reflect.Method gp = XReflect.findMethodExactIfExists(md, "getPaint");
-                                if (gp == null) return;
-                                Object paintObj = gp.invoke(param.thisObject);
+                                Object paintObj = getPaint.invoke(param.thisObject);
                                 if (paintObj instanceof android.graphics.Paint) {
                                     android.graphics.Paint p = (android.graphics.Paint) paintObj;
                                     savedAlpha.set(p.getAlpha());
@@ -197,9 +202,7 @@ public final class TelegramLiquidGlass {
                             if (prev == null) return;
                             savedAlpha.remove();
                             try {
-                                java.lang.reflect.Method gp = XReflect.findMethodExactIfExists(md, "getPaint");
-                                if (gp == null) return;
-                                Object paintObj = gp.invoke(param.thisObject);
+                                Object paintObj = getPaint.invoke(param.thisObject);
                                 if (paintObj instanceof android.graphics.Paint) {
                                     ((android.graphics.Paint) paintObj).setAlpha(prev);
                                 }
@@ -207,6 +210,40 @@ public final class TelegramLiquidGlass {
                             }
                         }
                     });
+                } else {
+                    for (Method m : md.getDeclaredMethods()) {
+                        Class<?>[] pTypes = m.getParameterTypes();
+                        if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                                && m.getReturnType() == void.class
+                                && pTypes.length == 2
+                                && pTypes[0] == android.graphics.Canvas.class
+                                && pTypes[1] == android.graphics.Paint.class) {
+                            HMethod.hookMethod(m, new AbstractMethodHook() {
+                                private final ThreadLocal<Integer> savedAlpha = new ThreadLocal<>();
+
+                                @Override
+                                protected void beforeMethod(MethodHookParam param) {
+                                    if (!isEnabled() || !ConfigPreferences.getBoolean(PREF_GLASS_BUBBLES, false)) return;
+                                    if (!(param.args[1] instanceof android.graphics.Paint)) return;
+                                    android.graphics.Paint p = (android.graphics.Paint) param.args[1];
+                                    savedAlpha.set(p.getAlpha());
+                                    int target = 135 + Math.round((glassLook() / 100f) * 85f);
+                                    p.setAlpha(Math.min(p.getAlpha(), target));
+                                }
+
+                                @Override
+                                protected void afterMethod(MethodHookParam param) {
+                                    Integer prev = savedAlpha.get();
+                                    if (prev == null) return;
+                                    savedAlpha.remove();
+                                    if (param.args[1] instanceof android.graphics.Paint) {
+                                        ((android.graphics.Paint) param.args[1]).setAlpha(prev);
+                                    }
+                                }
+                            });
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -231,21 +268,23 @@ public final class TelegramLiquidGlass {
 
             // Sharp Wallpaper in glass: reduce blur wash when SharpWallpaperGlass is ON.
             Class<?> srcNode = XReflect.findClassIfExists(
-                    "org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode", Utils.classLoader);
+                    AutomationResolver.resolve(
+                            "org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode"),
+                    Utils.classLoader);
             if (srcNode != null) {
-                for (Method m : srcNode.getDeclaredMethods()) {
-                    if ("setBlurRadius".equals(m.getName()) && m.getParameterCount() == 1
-                            && m.getParameterTypes()[0] == float.class) {
-                        HMethod.hookMethod(m, new AbstractMethodHook() {
-                            @Override
-                            protected void beforeMethod(MethodHookParam param) {
-                                if (!isEnabled()) return;
-                                if (ConfigPreferences.getBoolean(PREF_SHARP_WALLPAPER, false)) {
-                                    param.args[0] = ((float) param.args[0]) * (0.25f + (glassLook() / 100f) * 0.75f);
-                                }
+                String setBlurName = AutomationResolver.resolve(
+                        "BlurredBackgroundSourceRenderNode", "setBlurRadius", AutomationResolver.ResolverType.Method);
+                Method setBlur = XReflect.findMethodExactIfExists(srcNode, setBlurName, float.class);
+                if (setBlur != null) {
+                    HMethod.hookMethod(setBlur, new AbstractMethodHook() {
+                        @Override
+                        protected void beforeMethod(MethodHookParam param) {
+                            if (!isEnabled()) return;
+                            if (ConfigPreferences.getBoolean(PREF_SHARP_WALLPAPER, false)) {
+                                param.args[0] = ((float) param.args[0]) * (0.25f + (glassLook() / 100f) * 0.75f);
                             }
-                        });
-                    }
+                        }
+                    });
                 }
             }
 
@@ -264,6 +303,24 @@ public final class TelegramLiquidGlass {
                                 android.os.Looper.myQueue().addIdleHandler(() -> {
                                     try {
                                         java.lang.reflect.Field tabsF = XReflect.findFieldIfExists(mainTabs, "tabs");
+                                        if (tabsF == null) {
+                                            java.lang.reflect.Field unique = null;
+                                            for (java.lang.reflect.Field f : mainTabs.getDeclaredFields()) {
+                                                if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())
+                                                        && f.getType().isArray()
+                                                        && android.view.View.class.isAssignableFrom(f.getType().getComponentType())) {
+                                                    if (unique != null) {
+                                                        unique = null;
+                                                        break;
+                                                    }
+                                                    unique = f;
+                                                }
+                                            }
+                                            if (unique != null) {
+                                                unique.setAccessible(true);
+                                                tabsF = unique;
+                                            }
+                                        }
                                         if (tabsF != null) {
                                             Object arr = tabsF.get(param.thisObject);
                                             if (arr instanceof android.view.View[]) {

@@ -98,7 +98,17 @@ public final class MessageDetails {
         sb.append("Message ID: ").append(msg.getID()).append('\n');
         long dialogId = mo.getDialogId();
         if (dialogId != 0L) sb.append("Dialog ID: ").append(dialogId).append('\n');
-        long fromId = readPeerId(msg.message, "from_id");
+        long fromId = 0L;
+        try {
+            TLRPC.Peer fp = msg.getFrom_id();
+            if (fp != null && !fp.isEmpty()) {
+                if (fp.getUser_id() != 0L) fromId = fp.getUser_id();
+                else if (fp.getChat_id() != 0L) fromId = -fp.getChat_id();
+                else if (fp.getChannel_id() != 0L) fromId = -fp.getChannel_id();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (fromId == 0L) fromId = readPeerId(msg.message, "from_id");
         if (fromId != 0L) sb.append("Sender ID: ").append(fromId).append('\n');
         int replyId = readNestedInt(msg.message, "reply_to", "reply_to_msg_id");
         if (replyId > 0) sb.append("Reply to: #").append(replyId).append('\n');

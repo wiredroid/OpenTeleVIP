@@ -6,6 +6,7 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.base.AbstractMethodHook;
 import com.my.televip.hooks.HMethod;
 import com.my.televip.logging.Logger;
+import com.my.televip.obfuscate.AutomationResolver;
 import com.my.televip.reflect.XReflect;
 
 import java.lang.reflect.Field;
@@ -46,7 +47,9 @@ public final class PlayBlockedGroups {
         try {
             Class<?> mc = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
             if (mc == null) return;
-            Method getReason = XReflect.findMethodExactIfExists(mc, "getRestrictionReason", ArrayList.class);
+            String methodName = AutomationResolver.resolve(
+                    "MessagesController", "getRestrictionReason", AutomationResolver.ResolverType.Method);
+            Method getReason = XReflect.findMethodExactIfExists(mc, methodName, ArrayList.class);
             if (getReason == null) {
                 Logger.l("PlayBlockedGroups: MessagesController#getRestrictionReason not found in this build");
                 return;

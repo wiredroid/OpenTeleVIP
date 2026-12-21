@@ -76,15 +76,32 @@ public final class DeletedMessageMenu {
     private static void hideReactionBarOnDeleted() {
         try {
             Class<?> rcl = com.my.televip.reflect.XReflect.findClassIfExists(
-                    "org.telegram.ui.Components.ReactionsContainerLayout", com.my.televip.utils.Utils.classLoader);
+                    AutomationResolver.resolve("org.telegram.ui.Components.ReactionsContainerLayout"),
+                    com.my.televip.utils.Utils.classLoader);
             Class<?> moCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
             if (rcl == null || moCls == null) return;
-            java.lang.reflect.Method setMsg = com.my.televip.reflect.XReflect.findMethodExactIfExists(
-                    rcl, "setMessage", moCls, ClassLoad.getClass(ClassNames.TLRPC_CHAT), boolean.class);
+            String setMsgName = AutomationResolver.resolve(
+                    "ReactionsContainerLayout", "setMessage", AutomationResolver.ResolverType.Method);
+            Class<?> chatFullCls = com.my.televip.reflect.XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.tgnet.TLRPC$ChatFull"),
+                    com.my.televip.utils.Utils.classLoader);
+            java.lang.reflect.Method setMsg = chatFullCls != null
+                    ? com.my.televip.reflect.XReflect.findMethodExactIfExists(rcl, setMsgName, moCls, chatFullCls, boolean.class)
+                    : null;
             if (setMsg == null) {
                 for (java.lang.reflect.Method m : rcl.getDeclaredMethods()) {
-                    if ("setMessage".equals(m.getName()) && m.getParameterCount() >= 1
+                    if (setMsgName.equals(m.getName()) && m.getParameterCount() >= 1
                             && m.getParameterTypes()[0] == moCls) {
+                        setMsg = m;
+                        break;
+                    }
+                }
+            }
+            if (setMsg == null) {
+                for (java.lang.reflect.Method m : rcl.getDeclaredMethods()) {
+                    Class<?>[] p = m.getParameterTypes();
+                    if (m.getReturnType() == void.class && p.length == 3
+                            && p[0] == moCls && p[2] == boolean.class) {
                         setMsg = m;
                         break;
                     }

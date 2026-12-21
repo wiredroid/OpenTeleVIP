@@ -206,6 +206,25 @@ public class RegressionHardeningTest {
     }
 
     @Test
+    public void fingerprintsVersionBumpedForV225() {
+        assertTrue(com.my.televip.obfuscate.resolve.TelegramFingerprints.VERSION >= 32);
+        java.util.Map<String, String> owners = com.my.televip.obfuscate.resolve.TelegramFingerprints.owners();
+        String[] expected = {
+                "MediaController",
+                "AccountInstance",
+                "ActionBarMenu",
+                "ChatPullingDownDrawable",
+                "ReactionsContainerLayout",
+                "SendMessagesHelper$SendMessageParams",
+                "Theme$MessageDrawable",
+                "BlurredBackgroundSourceRenderNode"
+        };
+        for (String owner : expected) {
+            assertTrue("Missing owner in TelegramFingerprints: " + owner, owners.containsKey(owner));
+        }
+    }
+
+    @Test
     public void profileActivityAsViewArrayHandlesNullArrayAndSingleView() {
         assertEquals(null, com.my.televip.virtuals.ui.ProfileActivity.asViewArray(null));
         Object[] existing = new Object[]{"a", "b"};

@@ -59,6 +59,48 @@ public final class OptionalSymbols {
                 "absent on legacy builds without LiteMode");
         r.put("org.telegram.ui.MainTabsActivity",
                 "only present on Telegram 13+ builds with bottom-tab navigation");
+        r.put("org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode",
+                "only present on Telegram 13.4+ builds using blur3 render nodes");
+        r.put("BlurredBackgroundSourceRenderNode#setBlurRadius",
+                "only present on Telegram 13.4+ builds using blur3 render nodes");
+        r.put("org.telegram.ui.ActionBar.Theme$MessageDrawable",
+                "optional styling hook used only for Glass Message Bubbles");
+        r.put("org.telegram.ui.ChatPullingDownDrawable",
+                "optional channel pull-up blocker hook");
+        r.put("ChatPullingDownDrawable#getNextUnreadDialog",
+                "optional channel pull-up blocker hook");
+        r.put("org.telegram.ui.Components.ReactionsContainerLayout",
+                "optional hook that hides reaction bar on kept deleted messages");
+        r.put("ReactionsContainerLayout#setMessage",
+                "optional hook that hides reaction bar on kept deleted messages");
+        r.put("DialogsActivity#checkUi_itemDownloadsVisibility",
+                "Telegram 13+ toolbar layout; older forks manage Downloads visibility inline");
+        r.put("DialogsActivity.downloadsItemVisible",
+                "Telegram 13+ toolbar layout; older forks manage Downloads visibility inline");
+        r.put("DialogsActivity.downloadsItem",
+                "Telegram 13+ toolbar layout; older forks manage Downloads visibility inline");
+        r.put("DialogsActivity.proxyDrawable",
+                "Telegram 13+ toolbar layout; older forks use proxyItem directly");
+        r.put("TranslateController#isChatTranslateEnabled",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("TranslateController#isContextTranslateEnabled",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("TranslateController#isFeatureAvailable",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("TranslateController#isFeatureAvailableJ",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("TranslateController#isTranslatingDialog",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("TranslateController#toggleTranslatingDialog",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("TranslateController#getDialogTranslateTo",
+                "absent on forks without TranslateController (e.g. Turrit)");
+        r.put("MessagesController#processLoadedDialogs",
+                "fallback matches any method taking TLRPC$messages_Dialogs when parameter count differs");
+        r.put("ContactsController#loadPrivacySettingsZ",
+                "older forks use the 0-arg loadPrivacySettings() method");
+        r.put("MessagesController#isPeerNoForwards",
+                "fallback checks isChatNoForwardsJ and the message noforwards flag");
         REASONS = Collections.unmodifiableMap(r);
     }
 

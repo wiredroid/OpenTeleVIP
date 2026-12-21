@@ -449,8 +449,10 @@ public final class PhoneProtection {
             Class<?> cc = XReflect.findClassIfExists(
                     AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
             if (cc == null) return;
-            Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
-            Method load = XReflect.findMethodExactIfExists(cc, "loadPrivacySettings", boolean.class);
+            String getInst = AutomationResolver.resolve("ContactsController", "getInstance", AutomationResolver.ResolverType.Method);
+            Object instance = XReflect.callStaticMethod(cc, getInst, account);
+            String loadName = AutomationResolver.resolveOverload("ContactsController", "loadPrivacySettingsZ", "loadPrivacySettings");
+            Method load = XReflect.findMethodExactIfExists(cc, loadName, boolean.class);
             if (load != null) {
                 load.invoke(instance, force);
                 return;
@@ -504,12 +506,22 @@ public final class PhoneProtection {
             Class<?> cc = XReflect.findClassIfExists(
                     AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
             if (cc == null) return;
-            Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
-            Method setRules = XReflect.findMethodExactIfExists(cc, "setPrivacyRules", ArrayList.class, int.class);
+            String getInst = AutomationResolver.resolve("ContactsController", "getInstance", AutomationResolver.ResolverType.Method);
+            Object instance = XReflect.callStaticMethod(cc, getInst, account);
+            String setName = AutomationResolver.resolve("ContactsController", "setPrivacyRules", AutomationResolver.ResolverType.Method);
+            Method setRules = XReflect.findMethodExactIfExists(cc, setName, ArrayList.class, int.class);
+            boolean swapped = false;
+            if (setRules == null) {
+                setRules = XReflect.findMethodExactIfExists(cc, setName, int.class, ArrayList.class);
+                swapped = setRules != null;
+            }
             if (setRules != null) {
+                final Method m = setRules;
+                final boolean inv = swapped;
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
-                        setRules.invoke(instance, rules, type);
+                        if (inv) m.invoke(instance, type, rules);
+                        else m.invoke(instance, rules, type);
                     } catch (Throwable ignored) {
                     }
                 });
@@ -559,8 +571,10 @@ public final class PhoneProtection {
             Class<?> cc = XReflect.findClassIfExists(
                     AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
             if (cc == null) return "Unknown";
-            Object instance = XReflect.callStaticMethod(cc, "getInstance", account);
-            Method getRules = XReflect.findMethodExactIfExists(cc, "getPrivacyRules", int.class);
+            String getInst = AutomationResolver.resolve("ContactsController", "getInstance", AutomationResolver.ResolverType.Method);
+            Object instance = XReflect.callStaticMethod(cc, getInst, account);
+            String getName = AutomationResolver.resolve("ContactsController", "getPrivacyRules", AutomationResolver.ResolverType.Method);
+            Method getRules = XReflect.findMethodExactIfExists(cc, getName, int.class);
             if (getRules == null) return "Unknown";
             ArrayList<?> rules = (ArrayList<?>) getRules.invoke(instance, type);
             return formatPrivacyRules(rules);

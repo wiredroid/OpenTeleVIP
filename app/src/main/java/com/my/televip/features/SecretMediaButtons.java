@@ -96,10 +96,14 @@ public final class SecretMediaButtons {
             Logger.e(t);
         }
         try {
-            Class<?> mc = XReflect.findClassIfExists("org.telegram.messenger.MediaController", com.my.televip.utils.Utils.classLoader);
+            Class<?> mc = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.MediaController"),
+                    com.my.televip.utils.Utils.classLoader);
             Class<?> moCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
             if (mc != null && moCls != null) {
-                java.lang.reflect.Method play = XReflect.findMethodExactIfExists(mc, "playMessage", moCls);
+                String playName = AutomationResolver.resolve(
+                        "MediaController", "playMessage", AutomationResolver.ResolverType.Method);
+                java.lang.reflect.Method play = XReflect.findMethodExactIfExists(mc, playName, moCls);
                 if (play != null) {
                     com.my.televip.hooks.HMethod.hookMethod(play, new com.my.televip.base.AbstractMethodHook() {
                         @Override

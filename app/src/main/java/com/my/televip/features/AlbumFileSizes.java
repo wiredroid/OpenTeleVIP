@@ -76,9 +76,11 @@ public final class AlbumFileSizes {
                         float imgW = view.getWidth();
                         float imgH = view.getHeight();
                         try {
-                            Field pf = param.thisObject.getClass().getDeclaredField("photoImage");
-                            pf.setAccessible(true);
-                            Object ir = pf.get(param.thisObject);
+                            Object ir = null;
+                            Field pf = XReflect.findFieldIfExists(param.thisObject.getClass(), "photoImage");
+                            if (pf != null) {
+                                ir = pf.get(param.thisObject);
+                            }
                             if (ir != null) {
                                 Method gx = XReflect.findMethodExactIfExists(ir.getClass(), "getImageX");
                                 Method gy = XReflect.findMethodExactIfExists(ir.getClass(), "getImageY");
@@ -89,6 +91,37 @@ public final class AlbumFileSizes {
                                     imgY = ((Number) gy.invoke(ir)).floatValue();
                                     imgW = ((Number) gw.invoke(ir)).floatValue();
                                     imgH = ((Number) gh.invoke(ir)).floatValue();
+                                }
+                            } else {
+                                float viewW = view.getWidth();
+                                float viewH = view.getHeight();
+                                float bestArea = 0f;
+                                for (Field f : param.thisObject.getClass().getDeclaredFields()) {
+                                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                                    if (!"org.telegram.messenger.ImageReceiver".equals(f.getType().getName())) continue;
+                                    f.setAccessible(true);
+                                    Object cand = f.get(param.thisObject);
+                                    if (cand == null) continue;
+                                    for (Field rf : cand.getClass().getDeclaredFields()) {
+                                        if (rf.getType() != RectF.class || java.lang.reflect.Modifier.isStatic(rf.getModifiers())) continue;
+                                        rf.setAccessible(true);
+                                        Object rObj = rf.get(cand);
+                                        if (!(rObj instanceof RectF)) continue;
+                                        RectF r = (RectF) rObj;
+                                        float rw = r.width();
+                                        float rh = r.height();
+                                        if (rw > 0f && rh > 0f && r.left >= -2f && r.top >= -2f
+                                                && r.right <= viewW + 2f && r.bottom <= viewH + 2f) {
+                                            float area = rw * rh;
+                                            if (area > bestArea) {
+                                                bestArea = area;
+                                                imgX = r.left;
+                                                imgY = r.top;
+                                                imgW = rw;
+                                                imgH = rh;
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         } catch (Throwable ignored) {

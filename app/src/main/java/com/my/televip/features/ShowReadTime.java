@@ -6,6 +6,7 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.application.AndroidUtilities;
 import com.my.televip.language.Keys;
 import com.my.televip.language.Translator;
+import com.my.televip.obfuscate.AutomationResolver;
 import com.my.televip.reflect.XReflect;
 import com.my.televip.virtuals.messenger.MessagesController;
 import com.my.televip.virtuals.messenger.UserConfig;
@@ -165,12 +166,16 @@ public final class ShowReadTime {
             MessagesController mcWrap = MessagesController.getInstance(account);
             if (mcWrap != null && mcWrap.getMessagesController() != null) {
                 Object mc = mcWrap.getMessagesController();
-                Method getPeer = XReflect.findMethodExactIfExists(mc.getClass(), "getInputPeer", long.class);
+                String getPeerName = AutomationResolver.resolveOverload(
+                        "MessagesController", "getInputPeerJ", "getInputPeer");
+                Method getPeer = XReflect.findMethodExactIfExists(mc.getClass(), getPeerName, long.class);
                 if (getPeer != null) {
                     Object peer = getPeer.invoke(mc, userId);
                     if (peer != null) return peer;
                 }
-                Method getUser = XReflect.findMethodExactIfExists(mc.getClass(), "getUser", Long.class);
+                String getUserName = AutomationResolver.resolveOverload(
+                        "MessagesController", "getUserL", "getUser");
+                Method getUser = XReflect.findMethodExactIfExists(mc.getClass(), getUserName, Long.class);
                 if (getUser != null) {
                     Object user = getUser.invoke(mc, userId);
                     if (user != null) {

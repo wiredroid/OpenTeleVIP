@@ -6,6 +6,9 @@ import com.my.televip.Configs.ConfigPreferences;
 import com.my.televip.base.AbstractMethodHook;
 import com.my.televip.hooks.HMethod;
 import com.my.televip.logging.Logger;
+import com.my.televip.obfuscate.AutomationResolver;
+import com.my.televip.reflect.XReflect;
+import com.my.televip.utils.Utils;
 import com.my.televip.virtuals.messenger.UserConfig;
 
 import java.lang.reflect.Method;
@@ -35,9 +38,26 @@ public final class LocalPinnedChats {
         try {
             Class<?> mc = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
             if (mc == null) return;
+            String pinDialogName = AutomationResolver.resolve("MessagesController", "pinDialog", AutomationResolver.ResolverType.Method);
+            String pldName = AutomationResolver.resolve("MessagesController", "processLoadedDialogs", AutomationResolver.ResolverType.Method);
+            boolean hookedPld = false;
+            AbstractMethodHook pldHook = new AbstractMethodHook() {
+                @Override
+                protected void afterMethod(MethodHookParam param) {
+                    if (!isEnabled()) return;
+                    int account = accountOf(param.thisObject);
+                    Set<Long> extras = getExtraPins(account);
+                    if (extras.isEmpty()) return;
+                    boolean changed = false;
+                    for (Long id : extras) {
+                        if (applyLocalPin(param.thisObject, id, true)) changed = true;
+                    }
+                    if (changed) notifyReload(param.thisObject);
+                }
+            };
             for (Method m : mc.getDeclaredMethods()) {
                 Class<?>[] p = m.getParameterTypes();
-                if ("pinDialog".equals(m.getName()) && p.length == 4
+                if (pinDialogName.equals(m.getName()) && p.length == 4
                         && p[0] == long.class && p[1] == boolean.class && p[3] == long.class) {
                     HMethod.hookMethod(m, new AbstractMethodHook() {
                         @Override
@@ -75,21 +95,18 @@ public final class LocalPinnedChats {
                             }
                         }
                     });
-                } else if ("processLoadedDialogs".equals(m.getName())) {
-                    HMethod.hookMethod(m, new AbstractMethodHook() {
-                        @Override
-                        protected void afterMethod(MethodHookParam param) {
-                            if (!isEnabled()) return;
-                            int account = accountOf(param.thisObject);
-                            Set<Long> extras = getExtraPins(account);
-                            if (extras.isEmpty()) return;
-                            boolean changed = false;
-                            for (Long id : extras) {
-                                if (applyLocalPin(param.thisObject, id, true)) changed = true;
-                            }
-                            if (changed) notifyReload(param.thisObject);
-                        }
-                    });
+                } else if (pldName.equals(m.getName())) {
+                    HMethod.hookMethod(m, pldHook);
+                    hookedPld = true;
+                }
+            }
+            if (!hookedPld) {
+                for (Method m : mc.getDeclaredMethods()) {
+                    Class<?>[] p = m.getParameterTypes();
+                    if (m.getReturnType() == void.class && p.length >= 1
+                            && p[0].getName().contains("messages_Dialogs")) {
+                        HMethod.hookMethod(m, pldHook);
+                    }
                 }
             }
         } catch (Throwable t) {
@@ -109,7 +126,8 @@ public final class LocalPinnedChats {
 
     private static int countPinnedDialogs(Object mc) {
         try {
-            Method getDialogs = mc.getClass().getMethod("getDialogs", int.class);
+            String getDialogsName = AutomationResolver.resolve("MessagesController", "getDialogs", AutomationResolver.ResolverType.Method);
+            Method getDialogs = mc.getClass().getMethod(getDialogsName, int.class);
             Object listObj = getDialogs.invoke(mc, 0);
             if (!(listObj instanceof java.util.List)) return 0;
             int count = 0;
@@ -128,16 +146,19 @@ public final class LocalPinnedChats {
 
     private static boolean applyLocalPin(Object mc, long dialogId, boolean pin) {
         try {
-            Object dict = mc.getClass().getField("dialogs_dict").get(mc);
+            String dictField = AutomationResolver.resolve("MessagesController", "dialogs_dict", AutomationResolver.ResolverType.Field);
+            Object dict = XReflect.getObjectField(mc, dictField);
             if (dict == null) return false;
-            Method get = dict.getClass().getMethod("get", long.class);
+            String getName = AutomationResolver.resolve("LongSparseArray", "get", AutomationResolver.ResolverType.Method);
+            Method get = dict.getClass().getMethod(getName, long.class);
             Object dialog = get.invoke(dict, dialogId);
             if (dialog == null) return false;
             dialog.getClass().getField("pinned").setBoolean(dialog, pin);
             if (pin) {
                 int maxNum = 10;
                 try {
-                    Method getDialogs = mc.getClass().getMethod("getDialogs", int.class);
+                    String getDialogsName = AutomationResolver.resolve("MessagesController", "getDialogs", AutomationResolver.ResolverType.Method);
+                    Method getDialogs = mc.getClass().getMethod(getDialogsName, int.class);
                     Object listObj = getDialogs.invoke(mc, 0);
                     if (listObj instanceof java.util.List) {
                         for (Object d : (java.util.List<?>) listObj) {
@@ -155,8 +176,21 @@ public final class LocalPinnedChats {
             } else {
                 dialog.getClass().getField("pinnedNum").setInt(dialog, 0);
             }
-            Method sort = mc.getClass().getMethod("sortDialogs", java.util.HashMap.class);
-            sort.invoke(mc, new Object[]{null});
+            Method sort = null;
+            Class<?> lsaCls = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("androidx.collection.LongSparseArray"), Utils.classLoader);
+            if (lsaCls != null) {
+                String sortL = AutomationResolver.resolveOverload("MessagesController", "sortDialogsL", "sortDialogs");
+                sort = XReflect.findMethodExactIfExists(mc.getClass(), sortL, lsaCls);
+            }
+            if (sort == null) {
+                String sortM = AutomationResolver.resolveOverload("MessagesController", "sortDialogsM", "sortDialogs");
+                sort = XReflect.findMethodExactIfExists(mc.getClass(), sortM, java.util.HashMap.class);
+            }
+            if (sort != null) {
+                sort.setAccessible(true);
+                sort.invoke(mc, new Object[]{null});
+            }
             notifyReload(mc);
             return true;
         } catch (Throwable ignored) {
@@ -169,9 +203,11 @@ public final class LocalPinnedChats {
             Method getNc = mc.getClass().getMethod("getNotificationCenter");
             Object nc = getNc.invoke(mc);
             if (nc != null) {
+                String eventField = AutomationResolver.resolve("NotificationCenter", "dialogsNeedReload", AutomationResolver.ResolverType.Field);
                 int event = com.my.televip.Class.ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER)
-                        .getField("dialogsNeedReload").getInt(null);
-                nc.getClass().getMethod("postNotificationName", int.class, Object[].class)
+                        .getField(eventField).getInt(null);
+                String postName = AutomationResolver.resolve("NotificationCenter", "postNotificationName", AutomationResolver.ResolverType.Method);
+                nc.getClass().getMethod(postName, int.class, Object[].class)
                         .invoke(nc, event, new Object[0]);
             }
         } catch (Throwable ignored) {

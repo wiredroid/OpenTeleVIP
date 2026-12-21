@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class TelegramFingerprints {
 
-    public static final int VERSION = 31;
+    public static final int VERSION = 32;
 
     private TelegramFingerprints() {
     }
@@ -69,19 +69,23 @@ public final class TelegramFingerprints {
     /** Owner simple names as the call sites write them, to full original names. */
     public static Map<String, String> owners() {
         Map<String, String> o = new HashMap<>();
+        o.put("AccountInstance", "org.telegram.messenger.AccountInstance");
         o.put("ActionBar", "org.telegram.ui.ActionBar.ActionBar");
         o.put("ActionBar$ActionBarMenuOnItemClick", "org.telegram.ui.ActionBar.ActionBar$ActionBarMenuOnItemClick");
+        o.put("ActionBarMenu", "org.telegram.ui.ActionBar.ActionBarMenu");
         o.put("ActionBarMenuItem", "org.telegram.ui.ActionBar.ActionBarMenuItem");
         o.put("AndroidUtilities", "org.telegram.messenger.AndroidUtilities");
         o.put("AppGlobalConfig", "org.telegram.messenger.AppGlobalConfig");
         o.put("ApplicationLoader", "org.telegram.messenger.ApplicationLoader");
         o.put("BaseController", "org.telegram.messenger.BaseController");
         o.put("BaseFragment", "org.telegram.ui.ActionBar.BaseFragment");
+        o.put("BlurredBackgroundSourceRenderNode", "org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode");
         o.put("Browser", "org.telegram.messenger.browser.Browser");
         o.put("ChatActivity", "org.telegram.ui.ChatActivity");
         o.put("ChatActivity$ChatMessageCellDelegate", "org.telegram.ui.ChatActivity$ChatMessageCellDelegate");
         o.put("ChatMessageCell", "org.telegram.ui.Cells.ChatMessageCell");
         o.put("ChatMessageCell$MessageAccessibilityNodeProvider", "org.telegram.ui.Cells.ChatMessageCell$MessageAccessibilityNodeProvider");
+        o.put("ChatPullingDownDrawable", "org.telegram.ui.ChatPullingDownDrawable");
         o.put("ConnectionsManager", "org.telegram.tgnet.ConnectionsManager");
         o.put("ContactsController", "org.telegram.messenger.ContactsController");
         o.put("DialogsActivity", "org.telegram.ui.DialogsActivity");
@@ -98,6 +102,7 @@ public final class TelegramFingerprints {
         o.put("LocaleController", "org.telegram.messenger.LocaleController");
         o.put("LongSparseArray", "androidx.collection.LongSparseArray");
         o.put("MainTabsActivity", "org.telegram.ui.MainTabsActivity");
+        o.put("MediaController", "org.telegram.messenger.MediaController");
         o.put("MessageObject", "org.telegram.messenger.MessageObject");
         o.put("MessagesController", "org.telegram.messenger.MessagesController");
         o.put("MessagesStorage", "org.telegram.messenger.MessagesStorage");
@@ -111,6 +116,7 @@ public final class TelegramFingerprints {
         o.put("PhotoViewer$PlaceProviderObject", "org.telegram.ui.PhotoViewer$PlaceProviderObject");
         o.put("ProfileActivity", "org.telegram.ui.ProfileActivity");
         o.put("QuickAckDelegate", "org.telegram.tgnet.QuickAckDelegate");
+        o.put("ReactionsContainerLayout", "org.telegram.ui.Components.ReactionsContainerLayout");
         o.put("RequestDelegate", "org.telegram.tgnet.RequestDelegate");
         o.put("RequestDelegateTimestamp", "org.telegram.tgnet.RequestDelegateTimestamp");
         o.put("SQLiteCursor", "org.telegram.SQLite.SQLiteCursor");
@@ -170,9 +176,11 @@ public final class TelegramFingerprints {
         o.put("TextCheckCell", "org.telegram.ui.Cells.TextCheckCell");
         o.put("TextSettingsCell", "org.telegram.ui.Cells.TextSettingsCell");
         o.put("Theme", "org.telegram.ui.ActionBar.Theme");
+        o.put("Theme$MessageDrawable", "org.telegram.ui.ActionBar.Theme$MessageDrawable");
         o.put("Theme$ResourcesProvider", "org.telegram.ui.ActionBar.Theme$ResourcesProvider");
         o.put("SearchAdapterHelper", "org.telegram.ui.Adapters.SearchAdapterHelper");
         o.put("SendMessagesHelper", "org.telegram.messenger.SendMessagesHelper");
+        o.put("SendMessagesHelper$SendMessageParams", "org.telegram.messenger.SendMessagesHelper$SendMessageParams");
         o.put("TranslateController", "org.telegram.messenger.TranslateController");
         o.put("UItem", "org.telegram.ui.Components.UItem");
         o.put("UItem$UItemFactory", "org.telegram.ui.Components.UItem$UItemFactory");
@@ -523,7 +531,7 @@ public final class TelegramFingerprints {
         s.add(method("DispatchQueue", "postRunnableRJ").named("postRunnable")
                 .sig("boolean", "java.lang.Runnable", "long"));
         s.add(method("FileLoadOperation", "updateParams").sig("void")
-                .where(constant(2097152000)));
+                .where(Body.any(constant(2097152000), constant(2098200576))));
         // start(stream, offset, preload): picks 8 download connections over 2 when isPremium says so.
         s.add(method("FileLoadOperation", "startSJZ").named("start").sig("boolean", Symbol.ANY, "long", "boolean")
                 .where(callsSymbol("UserConfig#isPremium")));
@@ -639,6 +647,35 @@ public final class TelegramFingerprints {
         s.add(method("MessagesController", "storyEntitiesAllowedO").named("storyEntitiesAllowed")
                 .sig("boolean", "org.telegram.tgnet.TLRPC$User")
                 .where(string("premium"), touchesField("org.telegram.tgnet.TLRPC$User", "premium")));
+        s.add(method("MessagesController", "getRestrictionReason")
+                .sig("java.lang.String", "java.util.ArrayList")
+                .where(string("android-all"), string("sensitive")));
+        s.add(method("MessagesController", "pinDialog")
+                .sig("boolean", "long", "boolean", "org.telegram.tgnet.TLRPC$InputPeer", "long"));
+        s.add(method("MessagesController", "getDialogs")
+                .sig("java.util.ArrayList", "int"));
+        s.add(field("MessagesController", "dialogs_dict")
+                .type("androidx.collection.LongSparseArray").readBy("MessagesController#pinDialog", 0));
+        s.add(method("MessagesController", "sortDialogsL").named("sortDialogs")
+                .sig("void", "androidx.collection.LongSparseArray").where(calledBy("MessagesController#pinDialog")));
+        s.add(method("MessagesController", "sortDialogsM").named("sortDialogs")
+                .sig("void", "java.util.HashMap").where(calledBy("MessagesController#pinDialog")));
+        s.add(method("MessagesController", "getInputPeerJ").named("getInputPeer")
+                .sig("org.telegram.tgnet.TLRPC$InputPeer", "long"));
+        s.add(method("MessagesController", "getUserL").named("getUser")
+                .sig("org.telegram.tgnet.TLRPC$User", "java.lang.Long"));
+        s.add(method("MessagesController", "getChatL").named("getChat")
+                .sig("org.telegram.tgnet.TLRPC$Chat", "java.lang.Long"));
+        s.add(method("MessagesController", "isPeerNoForwards").sig("boolean", "long")
+                .where(Body.any(
+                        callsSymbol("MessagesController#isChatNoForwardsJ"),
+                        Body.all(callsSymbol("MessagesController#isChatNoForwardsO"),
+                                callsSibling("boolean", "org.telegram.tgnet.TLRPC$UserFull")))));
+        s.add(method("MessagesController", "processLoadedDialogs")
+                .sig("void", "org.telegram.tgnet.TLRPC$messages_Dialogs", "java.util.ArrayList", "java.util.ArrayList",
+                        "int", "int", "int", "int", "boolean", "boolean", "boolean"));
+        s.add(field("NotificationCenter", "dialogsNeedReload").isStatic(true).type("int")
+                .readBy("MessagesController#pinDialog", 0));
         s.add(method("MessagesStorage", "getDatabase").sig("org.telegram.SQLite.SQLiteDatabase"));
         // Telegram 13.4+ adds deferredIndexDatabase; clearLocalDatabase only reads the real one.
         s.add(method("MessagesStorage", "clearLocalDatabase").sig("void").where(string("DELETE FROM stickers_v2")));
@@ -715,9 +752,48 @@ public final class TelegramFingerprints {
                 .from(returnTypeOf("org.telegram.messenger.BaseController", "getContactsController")));
         s.add(cls("org.telegram.messenger.SendMessagesHelper")
                 .from(returnTypeOf("org.telegram.messenger.BaseController", "getSendMessagesHelper")));
+        s.add(cls("org.telegram.messenger.AccountInstance")
+                .from(returnTypeOf("org.telegram.messenger.BaseController", "getAccountInstance")));
+        s.add(method("AccountInstance", "getInstance").isStatic(true)
+                .sig("org.telegram.messenger.AccountInstance", "int"));
+        s.add(cls("org.telegram.messenger.SendMessagesHelper$SendMessageParams")
+                .from(paramTypesOf("org.telegram.messenger.SendMessagesHelper"))
+                .where(staticFactories(4), hasField(false, "org.telegram.messenger.MessageObject"),
+                        hasField(false, "java.lang.String"), hasField(false, "long")));
+        s.add(method("SendMessagesHelper", "sendMessageP").named("sendMessage")
+                .sig("void", "org.telegram.messenger.SendMessagesHelper$SendMessageParams"));
+        s.add(method("ContactsController", "getInstance").isStatic(true)
+                .sig("org.telegram.messenger.ContactsController", "int"));
+        s.add(method("ContactsController", "getPrivacyRules")
+                .sig("java.util.ArrayList", "int"));
+        s.add(method("ContactsController", "setPrivacyRules")
+                .sig("void", "java.util.ArrayList", "int").anyOrder());
+        s.add(method("ContactsController", "loadPrivacySettingsZ").named("loadPrivacySettings")
+                .sig("void", "boolean").where(refersTo("org.telegram.tgnet.tl.TL_account$getPrivacy")));
         s.add(cls("org.telegram.messenger.TranslateController")
                 .from(declaringStrings("pending translation +", " poll message"))
                 .where(inherits("org.telegram.messenger.BaseController")));
+        s.add(method("TranslateController", "isChatTranslateEnabled").sig("boolean")
+                .where(string("translate_chat_button")));
+        s.add(method("TranslateController", "isContextTranslateEnabled").sig("boolean")
+                .where(string("translate_button")));
+        s.add(method("TranslateController", "isFeatureAvailable").sig("boolean")
+                .where(callsSymbol("TranslateController#isChatTranslateEnabled")));
+        s.add(method("TranslateController", "isFeatureAvailableJ").named("isFeatureAvailable")
+                .sig("boolean", "long").where(callsSymbol("TranslateController#isChatTranslateEnabled")));
+        s.add(method("TranslateController", "isTranslatingDialog").sig("boolean", "long")
+                .where(callsSymbol("TranslateController#isFeatureAvailableJ"),
+                        callsNamed("android.util.LongSparseArray", "get")));
+        s.add(method("TranslateController", "toggleTranslatingDialog").sig("boolean", "long", "boolean")
+                .voidable().where(callsSymbol("TranslateController#isTranslatingDialog")));
+        s.add(method("TranslateController", "getDialogTranslateTo").sig("java.lang.String", "long")
+                .where(string("nb"), string("no")));
+        s.add(method("MediaController", "playMessage").sig("boolean", "org.telegram.messenger.MessageObject")
+                .where(string("media_saved_pos")));
+        s.add(method("SharedConfig", "measureDevicePerformanceClass").isStatic(true).sig("int")
+                .where(string("device performance info selected_class = ")));
+        s.add(method("SharedConfig", "getDevicePerformanceClass").isStatic(true).sig("int")
+                .where(callsSymbol("SharedConfig#measureDevicePerformanceClass")));
         s.add(cls("org.telegram.messenger.LiteMode")
                 .from(declaringStrings("autoplay_video_liteforce", "lite_mode_battery_level")));
         s.add(method("BaseController", "getUserConfig").sig("org.telegram.messenger.UserConfig"));
@@ -871,6 +947,26 @@ public final class TelegramFingerprints {
                         hasMethod(false, "boolean"), methodCountAtMost(4)));
         s.add(method("ActionBar", "setActionBarMenuOnItemClick")
                 .sig("void", "org.telegram.ui.ActionBar.ActionBar$ActionBarMenuOnItemClick"));
+        s.add(cls("org.telegram.ui.ActionBar.ActionBarMenu")
+                .from(returnTypesOf("org.telegram.ui.ActionBar.ActionBar"))
+                .where(extendsType("android.widget.LinearLayout")));
+        s.add(method("ActionBar", "createMenu").sig("org.telegram.ui.ActionBar.ActionBarMenu")
+                .where(callsNamed("android.view.ViewGroup", "addView")));
+        s.add(method("ActionBarMenu", "getItem")
+                .sig("org.telegram.ui.ActionBar.ActionBarMenuItem", "int"));
+        s.add(method("ActionBarMenu", "addItemID").named("addItem")
+                .sig("org.telegram.ui.ActionBar.ActionBarMenuItem", "int", drawable));
+        s.add(method("DialogsActivity", "updateProxyButton").sig("void", "boolean", "boolean")
+                .where(string("proxy_enabled")));
+        s.add(method("DialogsActivity", "checkUi_itemDownloadsVisibility").sig("void")
+                .where(calledBy("DialogsActivity#updateProxyButton")));
+        s.add(field("DialogsActivity", "downloadsItemVisible").type("boolean")
+                .writtenBy("DialogsActivity#updateProxyButton", 0));
+        s.add(field("DialogsActivity", "downloadsItem")
+                .type("org.telegram.ui.ActionBar.ActionBarMenuItem")
+                .readBy("DialogsActivity#checkUi_itemDownloadsVisibility", 0));
+        s.add(field("DialogsActivity", "proxyDrawable").type(drawable).narrowed()
+                .readBy("DialogsActivity#updateProxyButton", 0));
 
         // The menu button tells accessibility it is an ImageButton (icon) or a Button (text).
         // Its old helper overloads (addSubItem(int, CharSequence), ...) are gone in newer builds.
@@ -1244,5 +1340,29 @@ public final class TelegramFingerprints {
         // Graph Messenger types its chat paints with a TextPaint subclass of its own.
         s.add(field("Theme", "chat_timePaint").isStatic(true).type("android.text.TextPaint").narrowed()
                 .readBy("ChatMessageCell#measureTime", 0));
+        s.add(cls("org.telegram.ui.ChatPullingDownDrawable")
+                .from(fieldTypesOf("org.telegram.ui.ChatActivity"),
+                        declaringMethod("org.telegram.tgnet.TLRPC$Dialog", "long", "int", "int", "boolean", "int[]"))
+                .where(hasMethod(true, "org.telegram.tgnet.TLRPC$Dialog", "long", "int", "int", "boolean", "int[]")));
+        s.add(method("ChatPullingDownDrawable", "getNextUnreadDialog").isStatic(true)
+                .sig("org.telegram.tgnet.TLRPC$Dialog", "long", "int", "int", "boolean", "int[]"));
+        s.add(cls("org.telegram.ui.Components.ReactionsContainerLayout")
+                .from(declaringStrings("transitionProgress"))
+                .where(extendsType("android.widget.FrameLayout"),
+                        hasMethod(false, "void", "org.telegram.messenger.MessageObject", "org.telegram.tgnet.TLRPC$ChatFull", "boolean")));
+        s.add(method("ReactionsContainerLayout", "setMessage")
+                .sig("void", "org.telegram.messenger.MessageObject", "org.telegram.tgnet.TLRPC$ChatFull", "boolean"));
+        s.add(cls("org.telegram.ui.ActionBar.Theme$MessageDrawable")
+                .from(fieldTypesOf("org.telegram.ui.ActionBar.Theme"))
+                .where(extendsType("android.graphics.drawable.Drawable"),
+                        hasMethod(false, "void", "android.graphics.Canvas", "android.graphics.Paint")));
+        s.add(cls("org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode")
+                .from(declaringMethod("void", "float"))
+                .where(extendsType("java.lang.Object"),
+                        hasField(false, "android.graphics.RenderNode"),
+                        hasField(false, "android.graphics.RecordingCanvas"),
+                        someMethod(callsNamed("android.graphics.RenderEffect", "createBlurEffect"))));
+        s.add(method("BlurredBackgroundSourceRenderNode", "setBlurRadius").sig("void", "float")
+                .where(callsNamed("android.graphics.RenderEffect", "createBlurEffect")));
     }
 }

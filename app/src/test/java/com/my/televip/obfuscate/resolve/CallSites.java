@@ -156,6 +156,8 @@ final class CallSites {
                 {"StoriesController#hasStories|StoriesController#hasStories2"}});
         ROUTES.put("Topic reactions: the next liked message", new String[][]{
                 {"MessagesController#getNextReactionMention|MessagesController#getNextReactionMentionInternal"}});
+        ROUTES.put("Local pinned chats: sorting dialogs", new String[][]{
+                {"MessagesController#sortDialogsL|MessagesController#sortDialogsM"}});
     }
 
     private static String[] concat(String[] a, String... b) {

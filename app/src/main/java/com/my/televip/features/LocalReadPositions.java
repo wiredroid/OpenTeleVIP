@@ -3,6 +3,8 @@ package com.my.televip.features;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.my.televip.obfuscate.AutomationResolver;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -46,41 +48,58 @@ public final class LocalReadPositions {
         try {
             Class<?> mc = com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.MESSAGES_CONTROLLER);
             if (mc == null) return;
+            String pldName = AutomationResolver.resolve(
+                    "MessagesController", "processLoadedDialogs", AutomationResolver.ResolverType.Method);
+            int hooked = 0;
             for (java.lang.reflect.Method m : mc.getDeclaredMethods()) {
-                if (!"processLoadedDialogs".equals(m.getName())) continue;
-                com.my.televip.hooks.HMethod.hookMethod(m, new com.my.televip.base.AbstractMethodHook() {
-                    @Override
-                    protected void beforeMethod(MethodHookParam param) {
-                        if (com.my.televip.Configs.ConfigManager.hideSeen == null
-                                || !com.my.televip.Configs.ConfigManager.hideSeen.isEnable()) return;
-                        int account = accountOfController(param.thisObject);
-                        for (Object arg : param.args) {
-                            if (arg == null) continue;
-                            try {
-                                java.lang.reflect.Field dialogsField = arg.getClass().getField("dialogs");
-                                Object listObj = dialogsField.get(arg);
-                                if (!(listObj instanceof java.util.List)) continue;
-                                for (Object d : (java.util.List<?>) listObj) {
-                                    if (d == null) continue;
-                                    long did = d.getClass().getField("id").getLong(d);
-                                    int serverMax = d.getClass().getField("read_inbox_max_id").getInt(d);
-                                    int topMsg = d.getClass().getField("top_message").getInt(d);
-                                    int merged = mergeWithServer(account, did, 0, serverMax);
-                                    if (merged > serverMax) {
-                                        d.getClass().getField("read_inbox_max_id").setInt(d, merged);
-                                        if (merged >= topMsg) {
-                                            d.getClass().getField("unread_count").setInt(d, 0);
-                                        }
-                                    }
-                                }
-                            } catch (Throwable ignored) {
-                            }
-                        }
+                if (!pldName.equals(m.getName())) continue;
+                hookProcessLoadedDialogs(m);
+                hooked++;
+            }
+            if (hooked == 0) {
+                for (java.lang.reflect.Method m : mc.getDeclaredMethods()) {
+                    Class<?>[] p = m.getParameterTypes();
+                    if (m.getReturnType() == void.class && p.length >= 1
+                            && p[0].getName().contains("messages_Dialogs")) {
+                        hookProcessLoadedDialogs(m);
                     }
-                });
+                }
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static void hookProcessLoadedDialogs(java.lang.reflect.Method m) {
+        com.my.televip.hooks.HMethod.hookMethod(m, new com.my.televip.base.AbstractMethodHook() {
+            @Override
+            protected void beforeMethod(MethodHookParam param) {
+                if (com.my.televip.Configs.ConfigManager.hideSeen == null
+                        || !com.my.televip.Configs.ConfigManager.hideSeen.isEnable()) return;
+                int account = accountOfController(param.thisObject);
+                for (Object arg : param.args) {
+                    if (arg == null) continue;
+                    try {
+                        java.lang.reflect.Field dialogsField = arg.getClass().getField("dialogs");
+                        Object listObj = dialogsField.get(arg);
+                        if (!(listObj instanceof java.util.List)) continue;
+                        for (Object d : (java.util.List<?>) listObj) {
+                            if (d == null) continue;
+                            long did = d.getClass().getField("id").getLong(d);
+                            int serverMax = d.getClass().getField("read_inbox_max_id").getInt(d);
+                            int topMsg = d.getClass().getField("top_message").getInt(d);
+                            int merged = mergeWithServer(account, did, 0, serverMax);
+                            if (merged > serverMax) {
+                                d.getClass().getField("read_inbox_max_id").setInt(d, merged);
+                                if (merged >= topMsg) {
+                                    d.getClass().getField("unread_count").setInt(d, 0);
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        });
     }
 
     private static int accountOfController(Object controller) {
