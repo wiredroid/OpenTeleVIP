@@ -141,7 +141,9 @@ final class CallSites {
         ROUTES.put("A channel's input channel", new String[][]{
                 {"MessagesController#getInputChannelO2|MessagesController#getInputChannelJ"}});
         ROUTES.put("Show deleted messages: the delete call", new String[][]{
-                {"MessagesController#deleteMessages|MessagesController#deleteMessagesAAOJZIZJOIZIB"}});
+                {"MessagesController#deleteMessages|MessagesController#deleteMessagesAAOJZIZJOIZIB|MessagesController#deleteMessagesAAOJZIZJOIZIRR"}});
+        ROUTES.put("Show deleted messages: markMessagesAsDeleted", new String[][]{
+                {"MessagesStorage#markMessagesAsDeleted|MessagesStorage#markMessagesAsDeletedJAZZIIA"}});
         ROUTES.put("Save secret media: the file a message is saved to", new String[][]{
                 {"FileLoader#getPathToMessage|FileLoader#getPathToMessageOZ|FileLoader#getPathToMessageOZZ"}});
         ROUTES.put("Applying a pts update", new String[][]{

@@ -120,7 +120,7 @@ public final class SecretMediaButtons {
                             try {
                                 TLRPC.Message owner = new MessageObject(param.args[0]).getMessageOwner();
                                 if (owner == null || owner.message == null) return;
-                                int ttl = owner.message.getClass().getField("ttl").getInt(owner.message);
+                                int ttl = owner.getTtl();
                                 if (ttl == Integer.MAX_VALUE || ttl > 0) {
                                     if (findViewer() != null) {
                                         showFor(param.args[0], ttl);

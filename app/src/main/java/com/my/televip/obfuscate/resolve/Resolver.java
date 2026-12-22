@@ -184,6 +184,13 @@ public final class Resolver {
         return pendingClasses.contains(originalName);
     }
 
+    /** True while the named class (or element type of an array) is still queued for resolution. */
+    boolean isTypePending(String type) {
+        if (type == null || Symbol.ANY.equals(type)) return false;
+        while (type.endsWith("[]")) type = type.substring(0, type.length() - 2);
+        return pendingClasses.contains(type);
+    }
+
     /**
      * What a field of an original class is called in this build: its resolved name when a field
      * symbol describes it, its own name otherwise. Null while that symbol is still being resolved.

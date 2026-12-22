@@ -112,10 +112,25 @@ public class AdBlock {
     public static void refreshOpenChats() {
         try {
             AndroidUtilities.runOnUIThread(() -> {
+                // 1. Direct view-tree refresh works on every client (obfuscated or not).
+                try {
+                    android.content.Context ctx = com.my.televip.settings.controller.SettingsController.currentContext();
+                    Class<?> cellCls = ClassLoad.getClass(ClassNames.CHAT_MESSAGE_CELL);
+                    if (ctx instanceof android.app.Activity && cellCls != null) {
+                        android.view.Window w = ((android.app.Activity) ctx).getWindow();
+                        if (w != null && w.getDecorView() != null) {
+                            String mtName = AutomationResolver.resolve("ChatMessageCell", "measureTime", AutomationResolver.ResolverType.Method);
+                            refreshCellTree(w.getDecorView(), cellCls, mtName);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                // 2. Best-effort NotificationCenter ping for clients that keep updateInterfaces.
                 try {
                     Class<?> ncCls = ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER);
                     if (ncCls == null) return;
-                    Method getInst = XReflect.findMethodExactIfExists(ncCls, "getInstance", int.class);
+                    String getInstName = AutomationResolver.resolve("NotificationCenter", "getInstance", AutomationResolver.ResolverType.Method);
+                    Method getInst = XReflect.findMethodExactIfExists(ncCls, getInstName, int.class);
                     String postName = AutomationResolver.resolve("NotificationCenter", "postNotificationName", AutomationResolver.ResolverType.Method);
                     Method post = XReflect.findMethodExactIfExists(ncCls, postName, int.class, Object[].class);
                     boolean swapped = false;
@@ -123,8 +138,9 @@ public class AdBlock {
                         post = XReflect.findMethodExactIfExists(ncCls, postName, Object[].class, int.class);
                         swapped = post != null;
                     }
-                    int eventId = ncCls.getField("updateInterfaces").getInt(null);
-                    if (getInst == null || post == null) return;
+                    java.lang.reflect.Field uiField = XReflect.findFieldIfExists(ncCls, "updateInterfaces");
+                    if (getInst == null || post == null || uiField == null) return;
+                    int eventId = uiField.getInt(null);
                     for (int acc = 0; acc < 4; acc++) {
                         Object nc = getInst.invoke(null, acc);
                         if (nc != null) {
@@ -139,16 +155,50 @@ public class AdBlock {
         }
     }
 
+    private static void refreshCellTree(android.view.View view, Class<?> cellCls, String measureTimeName) {
+        if (view == null) return;
+        if (cellCls.isInstance(view)) {
+            try {
+                com.my.televip.virtuals.ui.Cells.ChatMessageCell cell =
+                        new com.my.televip.virtuals.ui.Cells.ChatMessageCell(view);
+                com.my.televip.virtuals.messenger.MessageObject mo = cell.getMessageObject();
+                if (mo != null && mo.getMessageObject() != null && measureTimeName != null) {
+                    Method mt = XReflect.findMethodExactIfExists(view.getClass(), measureTimeName, mo.getMessageObject().getClass());
+                    if (mt == null) {
+                        Class<?> moCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
+                        if (moCls != null) mt = XReflect.findMethodExactIfExists(view.getClass(), measureTimeName, moCls);
+                    }
+                    if (mt != null) {
+                        mt.setAccessible(true);
+                        mt.invoke(view, mo.getMessageObject());
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            view.requestLayout();
+            view.invalidate();
+            return;
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) view;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                refreshCellTree(vg.getChildAt(i), cellCls, measureTimeName);
+            }
+        }
+    }
+
     public static boolean isMessageBlocked(Object messageOwner) {
         if (!enabled() || messageOwner == null) return false;
         try {
             AdFilterEngine eng = engine();
             if (eng.ruleCount() == 0) return false;
 
+            com.my.televip.virtuals.tgnet.TLRPC.Message wrapped =
+                    new com.my.televip.virtuals.tgnet.TLRPC.Message(messageOwner);
+
             // Never block outgoing messages (TL_message.flags bit 1 = out).
             try {
-                int flags = messageOwner.getClass().getField("flags").getInt(messageOwner);
-                if ((flags & 2) != 0) return false;
+                if ((wrapped.getFlags() & 2) != 0) return false;
             } catch (Throwable ignored) {
             }
 
@@ -162,9 +212,7 @@ public class AdBlock {
 
             String text = null;
             try {
-                java.lang.reflect.Field mf = messageOwner.getClass().getField("message");
-                Object mv = mf.get(messageOwner);
-                if (mv instanceof String) text = (String) mv;
+                text = wrapped.getMessage();
             } catch (Throwable ignored) {
             }
 

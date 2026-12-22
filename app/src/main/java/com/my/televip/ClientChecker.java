@@ -42,9 +42,9 @@ public class ClientChecker {
 
     static {
         VERIFIED_BUILD.put(ClientType.Telegram, "13.4.6");
-        VERIFIED_BUILD.put(ClientType.TelegramBeta, "12.9.0 (69579)");
+        VERIFIED_BUILD.put(ClientType.TelegramBeta, "13.4.7");
         VERIFIED_BUILD.put(ClientType.TelegramWeb, "13.4.6");
-        VERIFIED_BUILD.put(ClientType.TelegramPlus, "13.2.2.2");
+        VERIFIED_BUILD.put(ClientType.TelegramPlus, "13.4.6.1");
         VERIFIED_BUILD.put(ClientType.TGConnect, "11.13.1 (11130109)");
         VERIFIED_BUILD.put(ClientType.Nagram, "13.4.6");
         VERIFIED_BUILD.put(ClientType.NagramX, "12.9.2");
@@ -52,15 +52,15 @@ public class ClientChecker {
         VERIFIED_BUILD.put(ClientType.Nekogram, "13.4.6");
         VERIFIED_BUILD.put(ClientType.Cherrygram, "11.7.0 (13.4.6)");
         VERIFIED_BUILD.put(ClientType.Nicegram, "1.68.0");
-        VERIFIED_BUILD.put(ClientType.iMe, "13.4.6");
-        VERIFIED_BUILD.put(ClientType.iMeWeb, "13.4.6");
+        VERIFIED_BUILD.put(ClientType.iMe, "13.4.7");
+        VERIFIED_BUILD.put(ClientType.iMeWeb, "13.4.7");
         VERIFIED_BUILD.put(ClientType.XPlus, "13.3.2");
         VERIFIED_BUILD.put(ClientType.forkgram, "13.4.7.0");
         VERIFIED_BUILD.put(ClientType.forkgramBeta, "12.8.4.0 (691909)");
         VERIFIED_BUILD.put(ClientType.ForkgramClassic, "13.3.15.0");
         VERIFIED_BUILD.put(ClientType.Mercurygram, "13.2.2.1");
-        VERIFIED_BUILD.put(ClientType.Telegraph, "13.4.6.2");
-        VERIFIED_BUILD.put(ClientType.Telega, "2.4.3 (107)");
+        VERIFIED_BUILD.put(ClientType.Telegraph, "13.4.6.1");
+        VERIFIED_BUILD.put(ClientType.Telega, "2.5.2");
         VERIFIED_BUILD.put(ClientType.Momogram, "13.4.6");
         VERIFIED_BUILD.put(ClientType.Turrit, "1.9.0.5.1");
         VERIFIED_BUILD.put(ClientType.EntinyGram, "13.4.6");

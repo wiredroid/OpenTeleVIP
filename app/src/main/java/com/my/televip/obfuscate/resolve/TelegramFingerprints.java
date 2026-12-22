@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class TelegramFingerprints {
 
-    public static final int VERSION = 34;
+    public static final int VERSION = 35;
 
     private TelegramFingerprints() {
     }
@@ -54,6 +54,7 @@ public final class TelegramFingerprints {
         METHOD_KEYS.put("SettingsActivity$SettingCell$Factory#of", "ofIIIICC");
         METHOD_KEYS.put("HeaderCell#setText", "setTextC");
         METHOD_KEYS.put("DispatchQueue#postRunnable", "postRunnableR");
+        METHOD_KEYS.put("DispatchQueue2#postRunnable", "postRunnableR");
         METHOD_KEYS.put("SQLitePreparedStatement#bindByteBuffer", "bindByteBufferIO");
         METHOD_KEYS.put("SQLitePreparedStatement#bindLong", "bindLongIJ");
         METHOD_KEYS.put("LongSparseArray#get", "getJ");
@@ -90,6 +91,7 @@ public final class TelegramFingerprints {
         o.put("ContactsController", "org.telegram.messenger.ContactsController");
         o.put("DialogsActivity", "org.telegram.ui.DialogsActivity");
         o.put("DispatchQueue", "org.telegram.messenger.DispatchQueue");
+        o.put("DispatchQueue2", "org.telegram.messenger.DispatchQueue2");
         o.put("DrawerLayoutAdapter", "org.telegram.ui.Adapters.DrawerLayoutAdapter");
         o.put("DrawerLayoutContainer", "org.telegram.ui.ActionBar.DrawerLayoutContainer");
         o.put("FastDateFormat", "org.telegram.messenger.time.FastDateFormat");
@@ -282,11 +284,16 @@ public final class TelegramFingerprints {
         String connections = "org.telegram.tgnet.ConnectionsManager";
         String msg = "org.telegram.tgnet.TLRPC$Message", document = "org.telegram.tgnet.TLRPC$Document";
         // MessagesStorage holds the queue the DB uses (DispatchQueue2 in Telegram 13.4+);
-        // Utilities also holds Thread-typed queues in 12.x.
+        // Utilities also holds Thread-typed queues in 12.x. DispatchQueue2 carries an instance
+        // ArrayList queue; DispatchQueue never does.
         s.add(cls("org.telegram.messenger.DispatchQueue")
+                .from(fieldTypesOf("org.telegram.messenger.Utilities"),
+                        fieldTypesOf("org.telegram.messenger.MessagesStorage"))
+                .where(extendsType("java.lang.Thread"), isNot(hasField(false, "java.util.ArrayList"))));
+        s.add(cls("org.telegram.messenger.DispatchQueue2")
                 .from(fieldTypesOf("org.telegram.messenger.MessagesStorage"),
                         fieldTypesOf("org.telegram.messenger.Utilities"))
-                .where(extendsType("java.lang.Thread")));
+                .where(extendsType("java.lang.Thread"), hasField(false, "java.util.ArrayList")));
         // sendRequestInternal(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket,
         // flags, datacenterId, connectionType, immediate, requestToken). Nekogram 12.10.5+ inlines it
         // into sendRequest's lambda, which takes the same parameters - and is what to hook there.
@@ -413,7 +420,8 @@ public final class TelegramFingerprints {
                 .where(string("transcribeButtonPressed"), string("shortcut_widget")));
         s.add(method("MessagesController", "cleanupI").named("cleanup").sig("void", "int")
                 .where(string("transcribeButtonPressed"), string("shortcut_widget")));
-        String[] deleters = {"MessagesController#deleteMessagesAAOJZIZJOIZI", "MessagesController#deleteMessagesAAOJZIZJOIZIB"};
+        String[] deleters = {"MessagesController#deleteMessagesAAOJZIZJOIZI", "MessagesController#deleteMessagesAAOJZIZJOIZIB",
+                "MessagesController#deleteMessagesAAOJZIZJOIZIRR"};
         s.add(field("MessagesController", "dialogMessagesByIds").type("android.util.SparseArray")
                 .readBy("MessagesController#cleanup", 0).alsoReadBy(1, deleters)
                 .orElse(field("MessagesController", "dialogMessagesByIds").type("android.util.SparseArray")
@@ -432,9 +440,12 @@ public final class TelegramFingerprints {
         // event of its own first), 5 in Telegram 10.x - so it is never assumed.
         s.add(field("NotificationCenter", "messagesDeleted").isStatic(true).type("int")
                 .lastReadBy("MessagesController#deleteMessagesAAOJZIZJOIZI", "MessagesController#deleteMessagesAAOJZIZJOIZIB",
-                        "MessagesController#deleteMessagesAAOJZIZJOI")
+                        "MessagesController#deleteMessagesAAOJZIZJOIZIRR", "MessagesController#deleteMessagesAAOJZIZJOI")
                 .postedThrough("NotificationCenter#postNotificationName"));
-        s.add(field("UserConfig", "clientUserId").type("long").writtenBy("UserConfig#setCurrentUser", 0));
+        s.add(method("UserConfig", "setCurrentUserClientId").sig("void")
+                .where(calledBy("UserConfig#setCurrentUser"), writesFieldOfType("org.telegram.messenger.UserConfig", "long")));
+        s.add(field("UserConfig", "clientUserId").type("long").writtenBy("UserConfig#setCurrentUser", 0)
+                .orElse(field("UserConfig", "clientUserId").type("long").writtenBy("UserConfig#setCurrentUserClientId", 0)));
         // Graph Messenger keeps no "selectedAccount" preference; SearchAdapterHelper, whose names
         // it keeps, starts on the selected account.
         s.add(field("UserConfig", "selectedAccount").keyedBy("UserConfig#loadConfig", "selectedAccount")
@@ -484,6 +495,7 @@ public final class TelegramFingerprints {
         s.add(field("TLRPC$Message", "flags").type("int").readBy(secret, 0));
         s.add(field("TLRPC$Message", "id").type("int").readBy(secret, 1));
         s.add(field("TLRPC$Message", "ttl").type("int").readBy(secret, 2));
+        s.add(field("TLRPC$Message", "date").type("int").readBy(secret, 3));
         s.add(field("TLRPC$Message", "from_id").type(peer).readBy(secret, 0));
         s.add(field("TLRPC$Message", "peer_id").type(peer).readBy(secret, 1));
         s.add(field("TLRPC$Message", "message").type("java.lang.String").readBy(secret, 0));
@@ -552,6 +564,11 @@ public final class TelegramFingerprints {
                 .where(callsSibling("boolean", "java.lang.Runnable", "long")));
         s.add(method("DispatchQueue", "postRunnableRJ").named("postRunnable")
                 .sig("boolean", "java.lang.Runnable", "long"));
+        s.add(method("DispatchQueue2", "postRunnableRJ").named("postRunnable")
+                .sig("boolean", "java.lang.Runnable", "long"));
+        s.add(method("DispatchQueue2", "postRunnableR").named("postRunnable")
+                .sig("boolean", "java.lang.Runnable").voidable()
+                .where(callsSymbol("DispatchQueue2#postRunnableRJ")));
         s.add(method("FileLoadOperation", "updateParams").sig("void")
                 .where(Body.any(constant(2097152000), constant(2098200576))));
         // start(stream, offset, preload): picks 8 download connections over 2 when isPremium says so.
@@ -604,8 +621,12 @@ public final class TelegramFingerprints {
         // With a completion callback added at the end (Momogram 12.10.5), in place of the one above.
         s.add(method("MessagesController", "deleteMessagesAAOJZIZJOIZIB").named("deleteMessages")
                 .sig("void", "java.util.ArrayList", "java.util.ArrayList", "org.telegram.tgnet.TLRPC$EncryptedChat", "long", "boolean", "int", "boolean", "long", "org.telegram.tgnet.TLObject", "int", "boolean", "int", "java.util.function.BiConsumer"));
+        // With two Runnable callbacks added at the end (iMe 13.4.7).
+        s.add(method("MessagesController", "deleteMessagesAAOJZIZJOIZIRR").named("deleteMessages")
+                .sig("void", "java.util.ArrayList", "java.util.ArrayList", "org.telegram.tgnet.TLRPC$EncryptedChat", "long", "boolean", "int", "boolean", "long", "org.telegram.tgnet.TLObject", "int", "boolean", "int", "java.lang.Runnable", "java.lang.Runnable"));
         // The constructor opens the Notifications, mainconfig and emoji preferences, in that order.
-        s.add(method("MessagesController", "<init>").sig("void", "int"));
+        s.add(method("MessagesController", "<init>").sig("void", "int")
+                .orElse(method("MessagesController", "<init>").sig("void", "int", "boolean")));
         s.add(field("MessagesController", "notificationsPreferences").type("android.content.SharedPreferences")
                 .writtenBy("MessagesController#<init>", 0));
         s.add(field("MessagesController", "mainPreferences").type("android.content.SharedPreferences")
@@ -709,14 +730,18 @@ public final class TelegramFingerprints {
         s.add(field("MessagesStorage", "database").type("org.telegram.SQLite.SQLiteDatabase").onlyOneOfType()
                 .orElse(field("MessagesStorage", "database").type("org.telegram.SQLite.SQLiteDatabase")
                         .readBy("MessagesStorage#clearLocalDatabaseBody", 0)));
-        s.add(field("MessagesStorage", "storageQueue").type("org.telegram.messenger.DispatchQueue").onlyOneOfType());
+        s.add(field("MessagesStorage", "storageQueue").type("org.telegram.messenger.DispatchQueue").onlyOneOfType()
+                .orElse(field("MessagesStorage", "storageQueue").type("org.telegram.messenger.DispatchQueue2").onlyOneOfType()));
         // The statement handle: what finalizeQuery hands to the native finalize.
         s.add(field("SQLitePreparedStatement", "sqliteStatementHandle").type("long")
                 .handedTo("SQLitePreparedStatement#finalizeQuery", "finalize"));
         s.add(method("MessagesStorage", "getInstance").sig("org.telegram.messenger.MessagesStorage", "int"));
-        s.add(method("MessagesStorage", "getStorageQueue").sig("org.telegram.messenger.DispatchQueue"));
+        s.add(method("MessagesStorage", "getStorageQueue").sig("org.telegram.messenger.DispatchQueue")
+                .orElse(method("MessagesStorage", "getStorageQueue").sig("org.telegram.messenger.DispatchQueue2")));
         s.add(method("MessagesStorage", "markMessagesAsDeletedJAZZII").named("markMessagesAsDeleted")
                 .sig("java.util.ArrayList", "long", "java.util.ArrayList", "boolean", "boolean", "int", "int"));
+        s.add(method("MessagesStorage", "markMessagesAsDeletedJAZZIIA").named("markMessagesAsDeleted")
+                .sig("java.util.ArrayList", "long", "java.util.ArrayList", "boolean", "boolean", "int", "int", "java.util.ArrayList"));
         s.add(method("MessagesStorage", "markMessagesAsDeletedJIZZ").named("markMessagesAsDeleted")
                 .sig("java.util.ArrayList", "long", "int", "boolean", "boolean"));
         s.add(method("MessagesStorage", "putMessagesAZZZIIJ").named("putMessages")
@@ -727,6 +752,8 @@ public final class TelegramFingerprints {
                 .sig("void", "org.telegram.tgnet.TLRPC$messages_Messages", "long", "int", "int", "boolean", "int", "long")
                 .anyOrder()     // grouped by type in Nagram and Nekogram 12.10.5+
                 .where(touchesFieldSymbol("MessagesStorage.storageQueue")));   // not its body's lambda
+        s.add(method("NotificationCenter", "getInstance").isStatic(true)
+                .sig("org.telegram.messenger.NotificationCenter", "int"));
         s.add(method("NotificationCenter", "postNotificationName").sig("void", "int", "java.lang.Object[]")
                 .anyOrder()
                 .where(Body.any(callsSibling("void", "int", "boolean", "java.lang.Object[]"),
@@ -857,7 +884,8 @@ public final class TelegramFingerprints {
                 .from(declaringStrings("disable shadows in settings", "enable debug view metrics"),
                         declaringStrings("DebugMenuEnableLogs", "app start time = ", "PREMIUM_GRACE"),
                         declaringStrings("store bundled ", "PREMIUM_GRACE"),
-                        declaringStrings("account_list_collapsed", "PREMIUM_GRACE"))
+                        declaringStrings("account_list_collapsed", "PREMIUM_GRACE"),
+                        declaringStrings("https://play.google.com/store/apps/details?id=es.rafalense.telegram.themes", "PREMIUM_GRACE"))
                 .where(inherits("org.telegram.ui.ActionBar.BaseFragment")));
         s.add(cls("org.telegram.ui.DialogsActivity")
                 .from(declaringStrings("addToGroupAlertString", "allowSwitchAccount"))
@@ -868,7 +896,7 @@ public final class TelegramFingerprints {
 
         // Helpers: not used by call sites directly, but other fingerprints anchor on them.
         s.add(cls("org.telegram.ui.ActionBar.BaseFragment")
-                .from(superclassOf("org.telegram.ui.ChatActivity")));
+                .from(rootSuperclassOf("org.telegram.ui.ChatActivity")));
         // getColor(int) and getPaint(String): no other interface a fragment holds has both.
         s.add(cls("org.telegram.ui.ActionBar.Theme$ResourcesProvider")
                 .from(fieldTypeOf("org.telegram.ui.ActionBar.BaseFragment", "resourceProvider"),
@@ -988,7 +1016,7 @@ public final class TelegramFingerprints {
         s.add(method("ActionBarMenu", "getItem")
                 .sig("org.telegram.ui.ActionBar.ActionBarMenuItem", "int"));
         s.add(method("ActionBarMenu", "addItemID").named("addItem")
-                .sig("org.telegram.ui.ActionBar.ActionBarMenuItem", "int", drawable));
+                .sig("org.telegram.ui.ActionBar.ActionBarMenuItem", "int", drawable).anyOrder());
         s.add(method("DialogsActivity", "updateProxyButton").sig("void", "boolean", "boolean")
                 .where(string("proxy_enabled")));
         s.add(method("DialogsActivity", "checkUi_itemDownloadsVisibility").sig("void")
@@ -1020,7 +1048,9 @@ public final class TelegramFingerprints {
 
         s.add(method("ActionBarMenuItem", "addSubItemIC").named("addSubItem").sig("android.widget.TextView", "int", "java.lang.CharSequence"));
         s.add(method("ActionBarMenuItem", "addSubItemIIC").named("addSubItem").sig(sub, "int", "int", "java.lang.CharSequence")
-                .narrowedStrings().where(constantTimes(0, 2)));
+                .narrowedStrings().where(constantTimes(0, 2))
+                .orElse(method("ActionBarMenuItem", "addSubItemIIC").named("addSubItem").sig(sub, "int", "int", "java.lang.CharSequence")
+                        .narrowedStrings()));
         s.add(method("ActionBarMenuItem", "addSubItemIICO").named("addSubItem").sig(sub, "int", "int", "java.lang.CharSequence", rp));
         s.add(method("ActionBarMenuItem", "addSubItemIICZ").named("addSubItem").sig(sub, "int", "int", "java.lang.CharSequence", "boolean"));
         s.add(method("ActionBarMenuItem", "addSubItemIIDCZZ").named("addSubItem")
@@ -1032,7 +1062,9 @@ public final class TelegramFingerprints {
         s.add(method("ActionBarMenuItem", "addSubItemVII").named("addSubItem").sig("void", "android.view.View", "int", "int"));
         s.add(method("ActionBarMenuItem", "lazilyAddSubItemIDC").named("lazilyAddSubItem").sig(item, "int", drawable, "java.lang.CharSequence"));
         s.add(method("ActionBarMenuItem", "addSubItem").sig(sub, "int", "int", "java.lang.CharSequence")
-                .narrowedStrings().where(constantTimes(0, 2)));
+                .narrowedStrings().where(constantTimes(0, 2))
+                .orElse(method("ActionBarMenuItem", "addSubItem").sig(sub, "int", "int", "java.lang.CharSequence")
+                        .narrowedStrings()));
         s.add(method("ActionBarMenuItem", "lazilyAddSubItem").sig(item, "int", "int", "java.lang.CharSequence")
                 .narrowedStrings());
         s.add(method("ActionBarMenuItem", "lazilyAddSubItemIIC").named("lazilyAddSubItem").sig(item, "int", "int", "java.lang.CharSequence")
@@ -1056,16 +1088,17 @@ public final class TelegramFingerprints {
 
         s.add(cls("org.telegram.ui.Cells.TextCheckCell")
                 .from(subclassesOf("android.widget.FrameLayout"))
-                // setTextAndCheck keeps its CharSequence; setTextAndValueAndCheck's may be narrowed
-                // to String. Look-alikes (TextCheckCell2, radio cells, NagramX's TextSettingsCell)
+                // setTextAndCheck may be narrowed to String in some builds (iMe 13.4.7).
+                // Look-alikes (TextCheckCell2, radio cells, NagramX's TextSettingsCell)
                 // lack the switch or the circular reveal animation.
                 .where(hasConstructor("android.content.Context"),
-                        hasMethod(false, "void", "java.lang.CharSequence", "boolean", "boolean"),
+                        anyOf(hasMethod(false, "void", "java.lang.CharSequence", "boolean", "boolean"),
+                                hasMethod(false, "void", "java.lang.String", "boolean", "boolean")),
                         hasField(false, "org.telegram.ui.Components.Switch"), loadsString("animationProgress")));
         s.add(method("TextCheckCell", "isChecked").sig("boolean"));
         s.add(method("TextCheckCell", "setChecked").sig("void", "boolean")
                 .where(calls("org.telegram.ui.Components.Switch", "void", "boolean", "boolean")));
-        s.add(method("TextCheckCell", "setTextAndCheck").sig("void", "java.lang.CharSequence", "boolean", "boolean"));
+        s.add(method("TextCheckCell", "setTextAndCheck").narrowedStrings().sig("void", "java.lang.CharSequence", "boolean", "boolean"));
         // The setters start with textView.setText(...), so the first view they read is it - a
         // TextView, or Telegram's SimpleTextView (Momogram), whose valueTextView is the TextView.
         s.add(field("TextCheckCell", "textView").type("android.widget.TextView")
@@ -1152,14 +1185,19 @@ public final class TelegramFingerprints {
                 .sig("void", mo, "java.util.ArrayList", "java.util.ArrayList", "java.util.ArrayList")
                 .orElse(method("ChatActivity", "fillMessageMenu")
                         .sig("void", mo, "java.util.ArrayList", "java.util.ArrayList", "java.util.ArrayList",
-                                "java.util.ArrayList", "java.util.ArrayList", "java.util.ArrayList")));
+                                "java.util.ArrayList", "java.util.ArrayList", "java.util.ArrayList")
+                        .orElse(method("ChatActivity", "fillMessageMenu")
+                                .sig("void", mo, "java.util.ArrayList", "java.util.ArrayList", "java.util.ArrayList",
+                                        "java.util.HashMap"))));
         s.add(method("ChatActivity", "scrollToMessageId").sig("void", "int", "int", "boolean", "int", "boolean", "int"));
         // processSelectedOption starts with "if (selectedObject == null ...) return".
         s.add(field("ChatActivity", "selectedObject").type(mo).readBy("ChatActivity#processSelectedOption", 0));
         // The three-dot menu is the item createView fills with lazily added entries; forks add
         // action bar items of their own, so the order they are created in says nothing.
         s.add(field("ChatActivity", "headerItem").type("org.telegram.ui.ActionBar.ActionBarMenuItem")
-                .handedTo("ChatActivity#createView", "ActionBarMenuItem#lazilyAddSubItem"));
+                .handedTo("ChatActivity#createView", "ActionBarMenuItem#lazilyAddSubItem")
+                .orElse(field("ChatActivity", "headerItem").type("org.telegram.ui.ActionBar.ActionBarMenuItem")
+                        .handedTo("ChatActivity#createView", "ActionBarMenuItem#lazilyAddSubItem").atLeast(2)));
 
         // Builds the pinned bar lazily for updatePinnedMessageView: the one void() helper it calls
         // that stores a new anonymous FrameLayout in a field (its debug-name literal is stripped).

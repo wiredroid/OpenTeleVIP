@@ -88,8 +88,9 @@ public final class RestrictedForwarder {
                                     int flags = owner.getFlags();
                                     if ((flags & (1 << 14)) != 0) owner.setFlags(flags & ~(1 << 14));
                                     try {
-                                        Field nf = owner.message.getClass().getField("noforwards");
-                                        if (nf.getBoolean(owner.message)) nf.setBoolean(owner.message, false);
+                                        String nfName = AutomationResolver.resolve("TLRPC$Message", "noforwards", AutomationResolver.ResolverType.Field);
+                                        Field nf = XReflect.findFieldIfExists(owner.message.getClass(), nfName);
+                                        if (nf != null && nf.getBoolean(owner.message)) nf.setBoolean(owner.message, false);
                                     } catch (Throwable ignored) {
                                     }
                                 }
@@ -115,8 +116,9 @@ public final class RestrictedForwarder {
     private static boolean isRestricted(MessageObject mo, TLRPC.Message owner) {
         if ((owner.getFlags() & (1 << 14)) != 0) return true;
         try {
-            Field nf = owner.message.getClass().getField("noforwards");
-            if (nf.getBoolean(owner.message)) return true;
+            String nfName = AutomationResolver.resolve("TLRPC$Message", "noforwards", AutomationResolver.ResolverType.Field);
+            Field nf = XReflect.findFieldIfExists(owner.message.getClass(), nfName);
+            if (nf != null && nf.getBoolean(owner.message)) return true;
         } catch (Throwable ignored) {
         }
         RemovesContentSaving.setBypass(true);

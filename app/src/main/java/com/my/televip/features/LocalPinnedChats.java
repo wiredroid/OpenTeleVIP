@@ -200,12 +200,25 @@ public final class LocalPinnedChats {
 
     private static void notifyReload(Object mc) {
         try {
-            Method getNc = mc.getClass().getMethod("getNotificationCenter");
-            Object nc = getNc.invoke(mc);
-            if (nc != null) {
+            Class<?> ncCls = ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER);
+            Object nc = null;
+            if (ncCls != null) {
+                String getInstName = AutomationResolver.resolve("NotificationCenter", "getInstance", AutomationResolver.ResolverType.Method);
+                Method getInst = XReflect.findMethodExactIfExists(ncCls, getInstName, int.class);
+                if (getInst != null) {
+                    nc = getInst.invoke(null, accountOf(mc));
+                }
+            }
+            if (nc == null && mc != null) {
+                try {
+                    Method getNc = mc.getClass().getMethod("getNotificationCenter");
+                    nc = getNc.invoke(mc);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (nc != null && ncCls != null) {
                 String eventField = AutomationResolver.resolve("NotificationCenter", "dialogsNeedReload", AutomationResolver.ResolverType.Field);
-                int event = com.my.televip.Class.ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER)
-                        .getField(eventField).getInt(null);
+                int event = ncCls.getField(eventField).getInt(null);
                 String postName = AutomationResolver.resolve("NotificationCenter", "postNotificationName", AutomationResolver.ResolverType.Method);
                 Method post = XReflect.findMethodExactIfExists(nc.getClass(), postName, int.class, Object[].class);
                 if (post != null) {

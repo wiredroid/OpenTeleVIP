@@ -234,6 +234,22 @@ public final class Classes {
         };
     }
 
+    /** Highest app-defined ancestor in {@code cls}'s superclass chain (directly under java.lang.Object). */
+    public static Symbol.ClassSource rootSuperclassOf(final String cls) {
+        return r -> {
+            DexClass c = r.cls(cls);
+            if (c == null) return null;
+            DexClass cur = c;
+            for (int depth = 0; depth < 32; depth++) {
+                if (cur.superclass == null || "Ljava/lang/Object;".equals(cur.superclass)) break;
+                DexClass parent = r.index.byDescriptor(cur.superclass);
+                if (parent == null) break;
+                cur = parent;
+            }
+            return cur == c ? Collections.<DexClass>emptyList() : single(cur);
+        };
+    }
+
     /**
      * Classes with methods that load every one of these strings. String literals survive R8
      * untouched, so a few that only one class uses make the most durable fingerprint there is.

@@ -93,6 +93,10 @@ public class TLRPC {
             XReflect.setObjectField(message, AutomationResolver.resolve("TLRPC$Message", "ttl", AutomationResolver.ResolverType.Field), ttl);
         }
 
+        public int getDate(){
+            return XReflect.getIntField(message, AutomationResolver.resolve("TLRPC$Message", "date", AutomationResolver.ResolverType.Field));
+        }
+
         public static Message TLdeserialize(NativeByteBuffer stream, int constructor, boolean exception){
             return new Message(XReflect.callStaticMethod(ClassLoad.getClass(ClassNames.TL_MESSAGE), AutomationResolver.resolve("TLRPC$Message", "TLdeserialize", AutomationResolver.ResolverType.Method), stream.nativeByteBuffer, constructor, exception));
         }

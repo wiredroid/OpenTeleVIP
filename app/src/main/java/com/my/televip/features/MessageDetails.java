@@ -112,7 +112,12 @@ public final class MessageDetails {
         if (fromId != 0L) sb.append("Sender ID: ").append(fromId).append('\n');
         int replyId = readNestedInt(msg.message, "reply_to", "reply_to_msg_id");
         if (replyId > 0) sb.append("Reply to: #").append(replyId).append('\n');
-        int dateSec = readIntField(msg.message, "date");
+        int dateSec = 0;
+        try {
+            dateSec = msg.getDate();
+        } catch (Throwable ignored) {
+            dateSec = readIntField(msg.message, "date");
+        }
         if (dateSec > 0) sb.append("Sent: ").append(fmt.format(new Date(dateSec * 1000L))).append('\n');
         int editSec = readIntField(msg.message, "edit_date");
         if (editSec > 0) sb.append("Edited: ").append(fmt.format(new Date(editSec * 1000L))).append('\n');

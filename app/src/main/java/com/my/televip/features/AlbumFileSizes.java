@@ -96,9 +96,10 @@ public final class AlbumFileSizes {
                                 float viewW = view.getWidth();
                                 float viewH = view.getHeight();
                                 float bestArea = 0f;
+                                String irName = com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.messenger.ImageReceiver");
                                 for (Field f : param.thisObject.getClass().getDeclaredFields()) {
                                     if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-                                    if (!"org.telegram.messenger.ImageReceiver".equals(f.getType().getName())) continue;
+                                    if (!irName.equals(f.getType().getName())) continue;
                                     f.setAccessible(true);
                                     Object cand = f.get(param.thisObject);
                                     if (cand == null) continue;

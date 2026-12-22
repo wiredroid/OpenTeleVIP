@@ -103,6 +103,10 @@ public final class OptionalSymbols {
                 "stripped by R8 on forks (e.g. Mercurygram) that already return null and disable restriction checks natively");
         r.put("ContactsController#loadPrivacySettingsZ",
                 "older forks use the 0-arg loadPrivacySettings() method");
+        r.put("org.telegram.messenger.DispatchQueue2",
+                "only present on Telegram 13.4+ builds that use DispatchQueue2");
+        r.put("DispatchQueue2#postRunnable",
+                "only present on Telegram 13.4+ builds that use DispatchQueue2");
         REASONS = Collections.unmodifiableMap(r);
     }
 

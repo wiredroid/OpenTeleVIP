@@ -169,19 +169,28 @@ public class ShowDeletedMessages {
             if (!isEnable) {
                 isEnable = true;
 
-                HMethod.hookMethod(
-                        ClassLoad.getClass(ClassNames.MESSAGES_STORAGE),
-                        AutomationResolver.resolve("MessagesStorage", "markMessagesAsDeleted", AutomationResolver.ResolverType.Method),
-                        AutomationResolver.merge(AutomationResolver.resolveObject("markMessagesAsDeleted", new Class<?>[]{long.class, java.util.ArrayList.class, boolean.class, boolean.class, int.class, int.class}),
-                                new AbstractMethodHook() {
-                                    @Override
-                                    protected void beforeMethod(MethodHookParam param) {
-                                        if (IN_OWN_DELETE.get()[0] == 0 && enabled()) {
-                                            param.setResult(null);
-                                        }
-                                    }
-                                }
-                        ));
+                Class<?> storageClass = ClassLoad.getClass(ClassNames.MESSAGES_STORAGE);
+                Class<?>[] markParams = AutomationResolver.resolveObject("markMessagesAsDeleted", new Class<?>[]{long.class, java.util.ArrayList.class, boolean.class, boolean.class, int.class, int.class});
+                Method markDeleted = XReflect.findMethodExactIfExists(storageClass,
+                        AutomationResolver.resolve("MessagesStorage", "markMessagesAsDeleted", AutomationResolver.ResolverType.Method), markParams);
+                if (markDeleted == null && storageClass != null) {
+                    // iMe 13.4.7 appends a trailing ArrayList parameter.
+                    Class<?>[] withList = Arrays.copyOf(markParams, markParams.length + 1);
+                    withList[markParams.length] = ArrayList.class;
+                    markDeleted = XReflect.findMethodExactIfExists(storageClass,
+                            AutomationResolver.resolveOverload("MessagesStorage", "markMessagesAsDeletedJAZZIIA", "markMessagesAsDeleted"), withList);
+                }
+                if (markDeleted == null)
+                    Logger.w("Failed to hook markMessagesAsDeleted! Reason: No method found, " + Utils.issue);
+                else
+                    HMethod.hookMethod(markDeleted, new AbstractMethodHook() {
+                        @Override
+                        protected void beforeMethod(MethodHookParam param) {
+                            if (IN_OWN_DELETE.get()[0] == 0 && enabled()) {
+                                param.setResult(null);
+                            }
+                        }
+                    });
 
                 Method removeDeletedMessagesFromNotifications = null;
                 Class<?> ncClass = ClassLoad.getClass(ClassNames.NOTIFICATIONS_CONTROLLER);
@@ -224,6 +233,14 @@ public class ShowDeletedMessages {
                     withCallback[deleteParams.length] = BiConsumer.class;
                     delete = XReflect.findMethodExactIfExists(messagesController,
                             AutomationResolver.resolveOverload("MessagesController", "deleteMessagesAAOJZIZJOIZIB", "deleteMessages"), withCallback);
+                }
+                if (delete == null && messagesController != null) {
+                    // iMe 13.4.7 adds two Runnable callbacks at the end instead.
+                    Class<?>[] withRunnables = Arrays.copyOf(deleteParams, deleteParams.length + 2);
+                    withRunnables[deleteParams.length] = Runnable.class;
+                    withRunnables[deleteParams.length + 1] = Runnable.class;
+                    delete = XReflect.findMethodExactIfExists(messagesController,
+                            AutomationResolver.resolveOverload("MessagesController", "deleteMessagesAAOJZIZJOIZIRR", "deleteMessages"), withRunnables);
                 }
                 if (delete == null)
                     Logger.w("Failed to hook deleteMessages! Reason: No method found, " + Utils.issue);

@@ -180,10 +180,13 @@ public final class ShowReadTime {
                     Object user = getUser.invoke(mc, userId);
                     if (user != null) {
                         long accessHash = user.getClass().getField("access_hash").getLong(user);
-                        Class<?> peerCls = Class.forName("org.telegram.tgnet.TLRPC$TL_inputPeerUser",
-                                false, com.my.televip.utils.Utils.classLoader);
+                        Class<?> peerCls = XReflect.findClassIfExists(
+                                AutomationResolver.resolve("org.telegram.tgnet.TLRPC$TL_inputPeerUser"),
+                                com.my.televip.utils.Utils.classLoader);
+                        if (peerCls == null) return null;
                         Object peer = peerCls.getDeclaredConstructor().newInstance();
-                        peerCls.getField("user_id").setLong(peer, userId);
+                        String uidField = AutomationResolver.resolve("TLRPC$InputPeer", "user_id", AutomationResolver.ResolverType.Field);
+                        peerCls.getField(uidField).setLong(peer, userId);
                         peerCls.getField("access_hash").setLong(peer, accessHash);
                         return peer;
                     }

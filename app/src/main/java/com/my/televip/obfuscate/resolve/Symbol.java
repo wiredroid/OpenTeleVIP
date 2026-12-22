@@ -280,9 +280,9 @@ public abstract class Symbol {
                 want = new String[params.length];
                 for (int i = 0; i < params.length; i++) {
                     want[i] = ANY.equals(params[i]) ? ANY : r.descriptor(params[i]);
-                    if (want[i] == null) return Resolver.Attempt.waiting();
+                    if (want[i] == null) return r.isTypePending(params[i]) ? Resolver.Attempt.waiting() : Resolver.Attempt.notFound();
                 }
-                if (ret == null) return Resolver.Attempt.waiting();
+                if (ret == null) return r.isTypePending(returnType) ? Resolver.Attempt.waiting() : Resolver.Attempt.notFound();
             }
 
             // Kept name: conclusive for a descriptive name, but a short one could equally be
@@ -637,7 +637,7 @@ public abstract class Symbol {
                         ? Resolver.Attempt.waiting() : Resolver.Attempt.notFound();
             }
             String typeDesc = type == null ? null : r.descriptor(type);
-            if (type != null && typeDesc == null) return Resolver.Attempt.waiting();
+            if (type != null && typeDesc == null) return r.isTypePending(type) ? Resolver.Attempt.waiting() : Resolver.Attempt.notFound();
 
             DexClass.Field kept = tryName(r) ? cls.fieldNamed(name) : null;
             if (kept != null && (name.length() > 3 || typeDesc == null || typeDesc.equals(kept.type()))) {
@@ -650,6 +650,7 @@ public abstract class Symbol {
                     return r.isResolvedOrPending(handedTo) ? Resolver.Attempt.waiting() : Resolver.Attempt.notFound();
                 }
                 final List<String> handed = new ArrayList<>();
+                final java.util.Map<String, Integer> handedCounts = minOccurrences > 1 ? new java.util.HashMap<>() : null;
                 final String owner = cls.descriptor;
                 final String base = typeDesc;
                 final Resolver resolver = r;
@@ -680,9 +681,20 @@ public abstract class Symbol {
                             boolean called = target == null ? dex.methodName(i).equals(handedTo)
                                     : dex.methodName(i).equals(target.name())
                                     && dex.methodClass(i).equals(target.owner.descriptor);
-                            if (called && lastRead[0] != null
-                                    && !handed.contains(lastRead[0])) handed.add(lastRead[0]);
+                            if (called && lastRead[0] != null) {
+                                if (!handed.contains(lastRead[0])) handed.add(lastRead[0]);
+                                if (handedCounts != null) {
+                                    Integer prev = handedCounts.get(lastRead[0]);
+                                    handedCounts.put(lastRead[0], prev == null ? 1 : prev + 1);
+                                }
+                            }
                         }
+                    });
+                }
+                if (handedCounts != null) {
+                    handed.removeIf(n -> {
+                        Integer c = handedCounts.get(n);
+                        return c == null || c < minOccurrences;
                     });
                 }
                 List<DexClass.Field> found = new ArrayList<>();

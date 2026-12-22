@@ -142,7 +142,11 @@ public final class TelegramLiquidGlass {
                     com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.DialogsActivity"),
                     Utils.classLoader);
             if (dialogs != null) {
-                Method createView = XReflect.findMethodExactIfExists(dialogs, "createView", android.content.Context.class);
+                String cvName = AutomationResolver.resolve("BaseFragment", "createView", AutomationResolver.ResolverType.Method);
+                Method createView = XReflect.findMethodExactIfExists(dialogs, cvName, android.content.Context.class);
+                if (createView == null) {
+                    createView = XReflect.findMethodExactIfExists(dialogs, "createView", android.content.Context.class);
+                }
                 if (createView != null) {
                     HMethod.hookMethod(createView, new AbstractMethodHook() {
                         @Override
@@ -293,7 +297,11 @@ public final class TelegramLiquidGlass {
                     com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.MainTabsActivity"),
                     Utils.classLoader);
             if (mainTabs != null) {
-                Method cv = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
+                String cvName = AutomationResolver.resolve("BaseFragment", "createView", AutomationResolver.ResolverType.Method);
+                Method cv = XReflect.findMethodExactIfExists(mainTabs, cvName, android.content.Context.class);
+                if (cv == null) {
+                    cv = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
+                }
                 if (cv != null) {
                     HMethod.hookMethod(cv, new AbstractMethodHook() {
                         @Override

@@ -40,7 +40,11 @@ public final class AlwaysShowToolbarButtons {
                     com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.DialogsActivity"),
                     Utils.classLoader);
             if (dialogs == null) return;
-            Method createView = XReflect.findMethodExactIfExists(dialogs, "createView", android.content.Context.class);
+            String cvName = AutomationResolver.resolve("BaseFragment", "createView", AutomationResolver.ResolverType.Method);
+            Method createView = XReflect.findMethodExactIfExists(dialogs, cvName, android.content.Context.class);
+            if (createView == null) {
+                createView = XReflect.findMethodExactIfExists(dialogs, "createView", android.content.Context.class);
+            }
             if (createView != null) {
                 HMethod.hookMethod(createView, new AbstractMethodHook() {
                     @Override
@@ -120,6 +124,28 @@ public final class AlwaysShowToolbarButtons {
             // Legacy forks already have proxyItem
             if (XReflect.findFieldIfExists(dialogsActivity.getClass(), "proxyItem") != null) return;
             Field abField = XReflect.findFieldIfExists(dialogsActivity.getClass(), "actionBar");
+            if (abField == null) {
+                Class<?> abCls = com.my.televip.Class.ClassLoad.getClass(com.my.televip.Class.ClassNames.ACTION_BAR);
+                if (abCls != null) {
+                    Field unique = null;
+                    for (Class<?> c = dialogsActivity.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                        for (Field f : c.getDeclaredFields()) {
+                            if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.getType() == abCls) {
+                                if (unique != null) {
+                                    unique = null;
+                                    c = Object.class;
+                                    break;
+                                }
+                                unique = f;
+                            }
+                        }
+                    }
+                    if (unique != null) {
+                        unique.setAccessible(true);
+                        abField = unique;
+                    }
+                }
+            }
             String pdName = AutomationResolver.resolve(
                     "DialogsActivity", "proxyDrawable", AutomationResolver.ResolverType.Field);
             Field pdField = XReflect.findFieldIfExists(dialogsActivity.getClass(), pdName);
@@ -143,8 +169,14 @@ public final class AlwaysShowToolbarButtons {
             String addItemName = AutomationResolver.resolveOverload(
                     "ActionBarMenu", "addItemID", "addItem");
             Method addItem = XReflect.findMethodExactIfExists(menu.getClass(), addItemName, int.class, Drawable.class);
-            if (addItem == null) return;
-            Object added = addItem.invoke(menu, PROXY_MENU_ID, proxyDrawable);
+            Object added;
+            if (addItem != null) {
+                added = addItem.invoke(menu, PROXY_MENU_ID, proxyDrawable);
+            } else {
+                addItem = XReflect.findMethodExactIfExists(menu.getClass(), addItemName, Drawable.class, int.class);
+                if (addItem == null) return;
+                added = addItem.invoke(menu, proxyDrawable, PROXY_MENU_ID);
+            }
             if (added instanceof View) {
                 View v = (View) added;
                 v.setContentDescription("Proxy");
@@ -158,6 +190,28 @@ public final class AlwaysShowToolbarButtons {
                                 Utils.classLoader);
                         Method present = XReflect.findMethodExactIfExists(dialogsActivity.getClass(),
                                 "presentFragment", bfClass != null ? bfClass : Object.class);
+                        if (present == null && bfClass != null) {
+                            Method unique = null;
+                            for (Class<?> c = dialogsActivity.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                                for (Method m : c.getDeclaredMethods()) {
+                                    if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                                            && m.getReturnType() == boolean.class
+                                            && m.getParameterCount() == 1
+                                            && m.getParameterTypes()[0] == bfClass) {
+                                        if (unique != null) {
+                                            unique = null;
+                                            c = Object.class;
+                                            break;
+                                        }
+                                        unique = m;
+                                    }
+                                }
+                            }
+                            if (unique != null) {
+                                unique.setAccessible(true);
+                                present = unique;
+                            }
+                        }
                         if (present != null) {
                             present.invoke(dialogsActivity, frag);
                         }

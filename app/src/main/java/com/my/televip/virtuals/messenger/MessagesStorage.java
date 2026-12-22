@@ -24,10 +24,17 @@ public class MessagesStorage {
     }
 
     public DispatchQueue getStorageQueue() {
-        Object queue = getterOrField(
-                AutomationResolver.resolve("MessagesStorage", "getStorageQueue", AutomationResolver.ResolverType.Method),
-                AutomationResolver.resolve("MessagesStorage", "storageQueue", AutomationResolver.ResolverType.Field),
-                ClassLoad.getClass("org.telegram.messenger.DispatchQueue"));
+        String getter = AutomationResolver.resolve("MessagesStorage", "getStorageQueue", AutomationResolver.ResolverType.Method);
+        String field = AutomationResolver.resolve("MessagesStorage", "storageQueue", AutomationResolver.ResolverType.Field);
+        Object queue = getterOrField(getter, field, ClassLoad.getClass("org.telegram.messenger.DispatchQueue"));
+        if (queue == null) {
+            Class<?> dq2 = com.my.televip.reflect.XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.DispatchQueue2"),
+                    com.my.televip.utils.Utils.classLoader);
+            if (dq2 != null) {
+                queue = getterOrField(getter, field, dq2);
+            }
+        }
         return new DispatchQueue(queue);
     }
 

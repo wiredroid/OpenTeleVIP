@@ -79,7 +79,12 @@ public final class HideBottomBarTabs {
                     com.my.televip.obfuscate.AutomationResolver.resolve("org.telegram.ui.MainTabsActivity"),
                     Utils.classLoader);
             if (mainTabs == null) return;
-            Method createView = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
+            String cvName = com.my.televip.obfuscate.AutomationResolver.resolve(
+                    "BaseFragment", "createView", com.my.televip.obfuscate.AutomationResolver.ResolverType.Method);
+            Method createView = XReflect.findMethodExactIfExists(mainTabs, cvName, android.content.Context.class);
+            if (createView == null) {
+                createView = XReflect.findMethodExactIfExists(mainTabs, "createView", android.content.Context.class);
+            }
             if (createView != null) {
                 HMethod.hookMethod(createView, new AbstractMethodHook() {
                     @Override

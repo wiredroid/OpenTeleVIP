@@ -566,7 +566,7 @@ public class SettingsActivity {
 
         // TAB 1: CHATS
         CardGroup deleted = new CardGroup(1, "deleted", "Deleted Messages & Backups")
-                .addToggle(Translator.get(Keys.ShowDeletedMessages), "Show deleted messages", "Keep deleted messages in chats & persistent archive", Keys.ShowDeletedMessages, false, false, null)
+                .addToggle(Translator.get(Keys.ShowDeletedMessages), "Show deleted messages", "Keep deleted messages in chats & persistent archive", Keys.ShowDeletedMessages, false, false, AdBlock::refreshOpenChats)
                 .addAction("Storage Limit", "Deleted messages storage limit", currentLimitLabel(), () -> showStorageLimitPicker(controller))
                 .addAction(Translator.get(Keys.ExportDeletedMessages), "Export deleted messages", "Save kept deleted messages to JSON", () -> exportDeleted(false))
                 .addAction(Translator.get(Keys.ImportDeletedMessages), "Import deleted messages", "Restore from JSON or encrypted .otvbak (Merge or Overwrite)", () -> importDeleted())
@@ -582,10 +582,10 @@ public class SettingsActivity {
 
         CardGroup messages = new CardGroup(1, "messages", Translator.get(Keys.MessagesSettings));
         if (ConfigManager.showMessageId != null) {
-            messages.addToggle(Translator.get(Keys.ShowMessageID), "Show message ID", "Display message ID on bubbles", Keys.ShowMessageID, false, false, null);
+            messages.addToggle(Translator.get(Keys.ShowMessageID), "Show message ID", "Display message ID on bubbles", Keys.ShowMessageID, false, false, AdBlock::refreshOpenChats);
         }
-        messages.addToggle(Translator.get(Keys.ShowSeconds), "Show seconds", "Append :ss to message timestamps", ChatMessageCell.PREF_SHOW_SECONDS, false, false, null)
-                .addToggle(Translator.get(Keys.ShowReadTime), "Show read time", "Exact read time in private chats (within 7 days)", ShowReadTime.PREF_KEY, false, false, null)
+        messages.addToggle(Translator.get(Keys.ShowSeconds), "Show seconds", "Append :ss to message timestamps", ChatMessageCell.PREF_SHOW_SECONDS, false, false, AdBlock::refreshOpenChats)
+                .addToggle(Translator.get(Keys.ShowReadTime), "Show read time", "Exact read time in private chats (within 7 days)", ShowReadTime.PREF_KEY, false, false, AdBlock::refreshOpenChats)
                 .addToggle(Translator.get(Keys.MessageDetails), "Message details", "Show detailed metadata option in message menu", MessageDetails.PREF_KEY, false, false, null)
                 .addToggle(Translator.get(Keys.SaveEditsHistory), "Save edits history", "Keep previous versions of edited messages", Keys.SaveEditsHistory, false, false, null)
                 .addToggle(Translator.get(Keys.OpenPlayBlockedGroups), "Open Play-blocked groups", "Bypass Google Play-only restriction notices", PlayBlockedGroups.PREF_KEY, false, true, null)
@@ -602,7 +602,7 @@ public class SettingsActivity {
                 .addToggle(Translator.get(Keys.EnableSavingStories), "Enable saving stories", "Allow saving & screenshots of protected stories", Keys.EnableSavingStories, false, false, null)
                 .addToggle(Translator.get(Keys.DisableStories), "Disable stories", "Hide stories bar (also disables posting stories)", Keys.DisableStories, false, true, null)
                 .addToggle(Translator.get(Keys.EnableVoiceMessageSaving), "Enable voice message saving", "Adds 'Save to Music' without breaking waveforms", Keys.EnableVoiceMessageSaving, false, false, null)
-                .addToggle(Translator.get(Keys.AlbumFileSizes), "File sizes in albums", "Show real sizes on album photos & videos", AlbumFileSizes.PREF_KEY, false, false, null)
+                .addToggle(Translator.get(Keys.AlbumFileSizes), "File sizes in albums", "Show real sizes on album photos & videos", AlbumFileSizes.PREF_KEY, false, false, AdBlock::refreshOpenChats)
                 .addToggle(Translator.get(Keys.DownloadSpeed) + " (Beta)", "Download speed boost", "Parallel chunk boost (auto-backs off on rate limit)", Keys.DownloadSpeed, false, false, null);
         list.add(media);
 

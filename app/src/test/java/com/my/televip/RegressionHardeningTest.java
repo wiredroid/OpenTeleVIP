@@ -156,14 +156,17 @@ public class RegressionHardeningTest {
     }
 
     @Test
-    public void clientCompatRegistryAlwaysHas18Clients() {
+    public void clientCompatRegistryAlwaysHas19VerifiedClients() {
         ClientCompatRegistry.loadFromJson("{\"checked\":\"2026-12-22\",\"clients\":{}}");
         java.util.List<ClientCompatRegistry.ClientEntry> all = ClientCompatRegistry.getAllClients();
-        assertTrue("Expected >= 18 supported clients, got " + all.size(), all.size() >= 18);
+        assertTrue("Expected >= 19 supported clients, got " + all.size(), all.size() >= 19);
         assertNotNull(ClientCompatRegistry.getClient("org.telegram.messenger"));
+        assertNotNull(ClientCompatRegistry.getClient("org.telegram.messenger.beta"));
         assertNotNull(ClientCompatRegistry.getClient("tw.nekomimi.nekogram"));
         assertNotNull(ClientCompatRegistry.getClient("ua.entaytion.entinygram"));
         assertNotNull(ClientCompatRegistry.getClient("fork.risin42.nagramx"));
+        assertNotNull(ClientCompatRegistry.getClient("ru.dahl.messenger"));
+        assertEquals(null, ClientCompatRegistry.getClient("com.xplus.messenger"));
     }
 
     @Test
@@ -272,5 +275,19 @@ public class RegressionHardeningTest {
         assertEquals(2, wrapped.length);
         assertEquals(null, wrapped[0]);
         assertTrue(single == wrapped[1]);
+    }
+
+    @Test
+    public void fingerprintsVersionBumpedForV228AndMessageIdDuplicateGuard() {
+        assertTrue(com.my.televip.obfuscate.resolve.TelegramFingerprints.VERSION >= 35);
+        assertTrue(com.my.televip.obfuscate.resolve.TelegramFingerprints.owners().containsKey("DispatchQueue2"));
+        assertNotNull(com.my.televip.diagnostics.OptionalSymbols.reason("org.telegram.messenger.DispatchQueue2"));
+        assertNotNull(com.my.televip.diagnostics.OptionalSymbols.reason("DispatchQueue2#postRunnable"));
+        assertFalse(ChatMessageCell.hasMessageId(null, 123));
+        assertFalse(ChatMessageCell.hasMessageId("14:42", 123));
+        assertTrue(ChatMessageCell.hasMessageId("ID 123 14:42", 123));
+        assertTrue(ChatMessageCell.hasMessageId("14:42 | 123", 123));
+        assertTrue(ChatMessageCell.hasMessageId("#123 14:42", 123));
+        assertFalse(ChatMessageCell.hasMessageId("14:42", 0));
     }
 }
