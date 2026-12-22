@@ -225,6 +225,12 @@ public class RegressionHardeningTest {
     }
 
     @Test
+    public void fingerprintsVersionBumpedForV226() {
+        assertTrue(com.my.televip.obfuscate.resolve.TelegramFingerprints.VERSION >= 33);
+        assertNotNull(com.my.televip.diagnostics.OptionalSymbols.reason("SharedConfig#isAppUpdateAvailable"));
+    }
+
+    @Test
     public void profileActivityAsViewArrayHandlesNullArrayAndSingleView() {
         assertEquals(null, com.my.televip.virtuals.ui.ProfileActivity.asViewArray(null));
         Object[] existing = new Object[]{"a", "b"};

@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class TelegramFingerprints {
 
-    public static final int VERSION = 32;
+    public static final int VERSION = 33;
 
     private TelegramFingerprints() {
     }
@@ -1111,8 +1111,8 @@ public final class TelegramFingerprints {
         // timeTextWidth = timeWidth = ceil(chat_timePaint.measureText(currentTimeString)).
         s.add(field("ChatMessageCell", "currentTimeString").type("android.text.SpannableStringBuilder")
                 .orType("java.lang.CharSequence").writtenBy("ChatMessageCell#measureTime", 0));
-        s.add(field("ChatMessageCell", "timeWidth").type("int").writtenBy("ChatMessageCell#measureTime", 0));
-        s.add(field("ChatMessageCell", "timeTextWidth").type("int").writtenBy("ChatMessageCell#measureTime", 1));
+        s.add(field("ChatMessageCell", "timeWidth").type("int").writtenBy("ChatMessageCell#measureTime", 0).atLeast(2));
+        s.add(field("ChatMessageCell", "timeTextWidth").type("int").writtenBy("ChatMessageCell#measureTime", 1).atLeast(2));
 
         // Call sites ask for these by their plain names.
         s.add(method("ChatActivity", "fillMessageMenu")

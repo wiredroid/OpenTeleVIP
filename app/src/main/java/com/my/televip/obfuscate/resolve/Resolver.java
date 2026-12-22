@@ -51,6 +51,7 @@ public final class Resolver {
     private final Set<String> pendingClasses = new java.util.HashSet<>();
     private final Set<String> pendingMethods = new java.util.HashSet<>();
     private final Set<String> pendingFields = new java.util.HashSet<>();
+    private final Set<String> sharedMethodNames = new java.util.HashSet<>();
     private Map<String, String> ownerSimpleNames;
     private final Set<String> anchorStrings = new java.util.LinkedHashSet<>();
     private final Set<Long> anchorConstants = new java.util.LinkedHashSet<>();
@@ -77,8 +78,16 @@ public final class Resolver {
         List<Symbol> pending = new ArrayList<>(symbols);
         pendingClasses.clear();
         pendingMethods.clear();
+        sharedMethodNames.clear();
+        Map<String, String> firstOwnerByName = new HashMap<>();
         for (Symbol s : symbols) {
-            if (s instanceof Symbol.MethodSymbol) pendingMethods.add(s.id());
+            if (s instanceof Symbol.MethodSymbol) {
+                Symbol.MethodSymbol m = (Symbol.MethodSymbol) s;
+                pendingMethods.add(s.id());
+                String prevOwner = firstOwnerByName.get(m.name);
+                if (prevOwner == null) firstOwnerByName.put(m.name, m.owner);
+                else if (!prevOwner.equals(m.owner)) sharedMethodNames.add(m.name);
+            }
             if (s instanceof Symbol.FieldSymbol) pendingFields.add(s.id());
             if (s instanceof Symbol.ClassSymbol) {
                 Symbol.ClassSymbol c = (Symbol.ClassSymbol) s;
@@ -158,6 +167,11 @@ public final class Resolver {
     /** True if a method symbol has resolved, or is still in this run's queue. */
     boolean isResolvedOrPending(String methodSymbolId) {
         return methods.containsKey(methodSymbolId) || pendingMethods.contains(methodSymbolId);
+    }
+
+    /** True when two or more distinct owners declare a MethodSymbol with this bare name. */
+    boolean isSharedMethodName(String name) {
+        return sharedMethodNames.contains(name);
     }
 
     /** True if a field symbol has resolved, or is still in this run's queue. */

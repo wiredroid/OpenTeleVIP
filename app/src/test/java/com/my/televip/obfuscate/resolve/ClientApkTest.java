@@ -64,6 +64,10 @@ public class ClientApkTest {
         writeReport(md.toString());
 
         if (!verdict.broken.isEmpty()) fail("Features broken on this build:\n" + md);
+        if (mapping.resolveParameters("createView") != null) {
+            fail("Bare 'createView' parameter entry must not exist (collides across ChatActivity, ProfileActivity, and SettingCell$Factory): "
+                    + java.util.Arrays.toString(mapping.resolveParameters("createView")));
+        }
     }
 
     /**
@@ -130,6 +134,9 @@ public class ClientApkTest {
         for (Map.Entry<String, String> e : truth.entrySet()) {
             String got = found.get(e.getKey());
             if (got != null && !got.equals(e.getValue())) {
+                // Telegram 13.4+ moved MessagesStorage.storageQueue and Utilities.stageQueue to DispatchQueue2.
+                if ("org.telegram.messenger.DispatchQueue".equals(e.getValue())
+                        && "org.telegram.messenger.DispatchQueue2".equals(got)) continue;
                 wrong.add("`" + e.getKey() + "` | `" + got + "` | `" + e.getValue() + "`");
             }
         }

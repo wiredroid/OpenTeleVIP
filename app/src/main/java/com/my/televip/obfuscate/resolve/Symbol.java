@@ -400,7 +400,10 @@ public abstract class Symbol {
                 String[] actual = m.parameterTypes();
                 String[] names = new String[actual.length];
                 for (int i = 0; i < actual.length; i++) names[i] = javaName(actual[i]);
-                mapping.putParameters(name, names);
+                mapping.putParameters(Mapping.memberKey(owner, name), names);
+                if (!r.isSharedMethodName(name)) {
+                    mapping.putParameters(name, names);
+                }
             }
         }
     }
@@ -428,6 +431,7 @@ public abstract class Symbol {
         String[] lastReaders;
         String[] alsoReaders;
         int ordinalWithoutAlsoReaders;
+        int minOccurrences = 1;
         String postMethod;
         boolean intLike;
         FieldSymbol fallback;
@@ -560,6 +564,12 @@ public abstract class Symbol {
         public FieldSymbol alsoReadBy(int ordinalWithout, String... methodSymbolIds) {
             this.alsoReaders = methodSymbolIds;
             this.ordinalWithoutAlsoReaders = ordinalWithout;
+            return this;
+        }
+
+        /** For writtenBy / readBy: count only fields touched at least {@code min} times in the host method. */
+        public FieldSymbol atLeast(int min) {
+            this.minOccurrences = min;
             return this;
         }
 
@@ -749,12 +759,24 @@ public abstract class Symbol {
                     return Resolver.Attempt.waiting();
                 }
                 List<String> order = new ArrayList<>();
+                java.util.Map<String, Integer> counts = minOccurrences > 1 ? new java.util.HashMap<>() : null;
                 for (Body.Refs.FieldRef f : Body.Refs.of(r, writer).fields) {
                     boolean typeFits = f.type.equals(typeDesc) || f.type.equals(altDesc)
                             || (narrowed && r.index.extendsClass(f.type, typeDesc))
                             || (intLike && f.type.length() == 1 && "BSCI".contains(f.type));
-                    if (f.write != ordinalOfReads && f.owner.equals(cls.descriptor) && typeFits
-                            && !order.contains(f.name)) order.add(f.name);
+                    if (f.write != ordinalOfReads && f.owner.equals(cls.descriptor) && typeFits) {
+                        if (!order.contains(f.name)) order.add(f.name);
+                        if (counts != null) {
+                            Integer prev = counts.get(f.name);
+                            counts.put(f.name, prev == null ? 1 : prev + 1);
+                        }
+                    }
+                }
+                if (counts != null) {
+                    order.removeIf(n -> {
+                        Integer c = counts.get(n);
+                        return c == null || c < minOccurrences;
+                    });
                 }
                 int ordinal = writeOrdinal;
                 if (alsoReaders != null) {

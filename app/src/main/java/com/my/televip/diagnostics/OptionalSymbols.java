@@ -53,6 +53,8 @@ public final class OptionalSymbols {
                         + " the ad requests and their answers are still blocked");
         r.put("SharedConfig#setNewAppVersionAvailable",
                 "inlined by R8 in Telegram 13.4+; SharedConfig#isAppUpdateAvailable still suppresses update prompts");
+        r.put("SharedConfig#isAppUpdateAvailable",
+                "stripped by R8 on Google Play Store builds (org.telegram.messenger) which have no standalone self-updater; LaunchActivity and ApplicationLoader update dialogs remain hooked");
         r.put("org.telegram.messenger.TranslateController",
                 "absent on some forks (e.g. Turrit); translation controls hide cleanly");
         r.put("org.telegram.messenger.LiteMode",
