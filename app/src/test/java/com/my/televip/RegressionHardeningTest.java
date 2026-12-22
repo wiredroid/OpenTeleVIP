@@ -231,6 +231,38 @@ public class RegressionHardeningTest {
     }
 
     @Test
+    public void fingerprintsVersionBumpedForV227AndPrivacyConstructorsMap() {
+        assertTrue(com.my.televip.obfuscate.resolve.TelegramFingerprints.VERSION >= 34);
+        assertNotNull(com.my.televip.diagnostics.OptionalSymbols.reason("MessagesController#getRestrictionReason"));
+        assertEquals("TL_privacyValueAllowAll", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_ALL));
+        assertEquals("TL_privacyValueAllowContacts", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_CONTACTS));
+        assertEquals("TL_privacyValueDisallowAll", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_ALL));
+        assertEquals("TL_privacyValueAllowUsers", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_USERS));
+        assertEquals("TL_privacyValueDisallowUsers", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_USERS));
+        assertEquals("TL_privacyValueAllowChatParticipants", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_CHAT_PARTICIPANTS));
+        assertEquals("TL_privacyValueDisallowChatParticipants", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_CHAT_PARTICIPANTS));
+        assertEquals("TL_privacyValueAllowCloseFriends", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_CLOSE_FRIENDS));
+        assertEquals("TL_privacyValueAllowPremium", com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_PREMIUM));
+        assertEquals(null, com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(0x12345678));
+
+        java.util.List<String> obfuscatedMapped = java.util.Arrays.asList(
+                com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                        com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_ALL),
+                com.my.televip.features.PhoneProtection.privacyRuleNameForConstructor(
+                        com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_USERS));
+        assertEquals("Nobody (+exceptions)", com.my.televip.features.PhoneProtection.formatPrivacyRuleNames(obfuscatedMapped));
+    }
+
+    @Test
     public void profileActivityAsViewArrayHandlesNullArrayAndSingleView() {
         assertEquals(null, com.my.televip.virtuals.ui.ProfileActivity.asViewArray(null));
         Object[] existing = new Object[]{"a", "b"};

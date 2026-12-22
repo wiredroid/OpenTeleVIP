@@ -158,6 +158,10 @@ final class CallSites {
                 {"MessagesController#getNextReactionMention|MessagesController#getNextReactionMentionInternal"}});
         ROUTES.put("Local pinned chats: sorting dialogs", new String[][]{
                 {"MessagesController#sortDialogsL|MessagesController#sortDialogsM"}});
+        ROUTES.put("Restricted forwarding: chat noforwards check", new String[][]{
+                {"MessagesController#isPeerNoForwards|MessagesController#isChatNoForwardsJ"}});
+        ROUTES.put("Secret voice & round-video controls", new String[][]{
+                {"MediaController#playMessage|MediaController#playMessageZ"}});
     }
 
     private static String[] concat(String[] a, String... b) {

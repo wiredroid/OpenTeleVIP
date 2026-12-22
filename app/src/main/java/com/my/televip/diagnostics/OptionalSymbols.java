@@ -99,10 +99,10 @@ public final class OptionalSymbols {
                 "absent on forks without TranslateController (e.g. Turrit)");
         r.put("MessagesController#processLoadedDialogs",
                 "fallback matches any method taking TLRPC$messages_Dialogs when parameter count differs");
+        r.put("MessagesController#getRestrictionReason",
+                "stripped by R8 on forks (e.g. Mercurygram) that already return null and disable restriction checks natively");
         r.put("ContactsController#loadPrivacySettingsZ",
                 "older forks use the 0-arg loadPrivacySettings() method");
-        r.put("MessagesController#isPeerNoForwards",
-                "fallback checks isChatNoForwardsJ and the message noforwards flag");
         REASONS = Collections.unmodifiableMap(r);
     }
 

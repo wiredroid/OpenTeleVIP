@@ -145,11 +145,46 @@ public final class PhoneProtection {
         return hasExceptions ? base + " (+exceptions)" : base;
     }
 
+    /** Pure helper: maps TL privacy-value constructor IDs back to canonical TL names for R8-obfuscated builds. */
+    public static String privacyRuleNameForConstructor(int constructorId) {
+        switch (constructorId) {
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_ALL:
+                return "TL_privacyValueAllowAll";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_CONTACTS:
+                return "TL_privacyValueAllowContacts";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_ALL:
+                return "TL_privacyValueDisallowAll";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_USERS:
+                return "TL_privacyValueAllowUsers";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_USERS:
+                return "TL_privacyValueDisallowUsers";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_CHAT_PARTICIPANTS:
+                return "TL_privacyValueAllowChatParticipants";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_DISALLOW_CHAT_PARTICIPANTS:
+                return "TL_privacyValueDisallowChatParticipants";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_CLOSE_FRIENDS:
+                return "TL_privacyValueAllowCloseFriends";
+            case com.my.televip.virtuals.tgnet.TLConstructor.PRIVACY_VALUE_ALLOW_PREMIUM:
+                return "TL_privacyValueAllowPremium";
+            default:
+                return null;
+        }
+    }
+
     private static String formatPrivacyRules(ArrayList<?> rules) {
         if (rules == null || rules.isEmpty()) return "Unknown";
         List<String> names = new ArrayList<>(rules.size());
         for (Object rule : rules) {
-            if (rule != null) names.add(rule.getClass().getSimpleName());
+            if (rule == null) continue;
+            String name = rule.getClass().getSimpleName();
+            if (!name.contains("Allow") && !name.contains("Disallow")) {
+                Integer cid = com.my.televip.virtuals.tgnet.TLConstructor.of(rule);
+                if (cid != null) {
+                    String mapped = privacyRuleNameForConstructor(cid);
+                    if (mapped != null) name = mapped;
+                }
+            }
+            names.add(name);
         }
         return formatPrivacyRuleNames(names);
     }

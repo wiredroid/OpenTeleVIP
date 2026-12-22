@@ -245,8 +245,14 @@ public class ShowDeletedMessages {
                     @Override
                     protected void beforeMethod(MethodHookParam param) {
                         if (IN_OWN_DELETE.get()[0] == 0 && enabled()) {
-                            int id = (int) param.args[0];
-                            if (id == NotificationCenter.getMessagesDeleted()) {
+                            Integer id = null;
+                            for (Object arg : param.args) {
+                                if (arg instanceof Integer) {
+                                    id = (Integer) arg;
+                                    break;
+                                }
+                            }
+                            if (id != null && id == NotificationCenter.getMessagesDeleted()) {
                                 param.setResult(null);
                             }
                         }

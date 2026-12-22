@@ -104,6 +104,11 @@ public final class SecretMediaButtons {
                 String playName = AutomationResolver.resolve(
                         "MediaController", "playMessage", AutomationResolver.ResolverType.Method);
                 java.lang.reflect.Method play = XReflect.findMethodExactIfExists(mc, playName, moCls);
+                if (play == null) {
+                    String playZName = AutomationResolver.resolveOverload(
+                            "MediaController", "playMessageZ", "playMessage");
+                    play = XReflect.findMethodExactIfExists(mc, playZName, moCls, boolean.class);
+                }
                 if (play != null) {
                     com.my.televip.hooks.HMethod.hookMethod(play, new com.my.televip.base.AbstractMethodHook() {
                         @Override

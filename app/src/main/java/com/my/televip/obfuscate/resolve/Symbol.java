@@ -150,6 +150,7 @@ public abstract class Symbol {
         int[] readPositions;
         boolean voidable, narrowedStrings, narrowedReturn, anyOrder, staticized;
         final List<Body> facts = new ArrayList<>();
+        MethodSymbol fallback;
 
         MethodSymbol(String owner, String key) {
             this.owner = owner;
@@ -240,6 +241,11 @@ public abstract class Symbol {
             return this;
         }
 
+        public MethodSymbol orElse(MethodSymbol other) {
+            this.fallback = other;
+            return this;
+        }
+
         @Override
         String id() {
             return owner + "#" + key;
@@ -247,11 +253,20 @@ public abstract class Symbol {
 
         @Override
         boolean hasFingerprint() {
-            return returnType != null && !name.startsWith("<");   // constructors are never renamed
+            return (returnType != null && !name.startsWith("<"))
+                    || (fallback != null && fallback.hasFingerprint());
         }
 
         @Override
         Resolver.Attempt attempt(Resolver r) {
+            Resolver.Attempt own = attemptAlone(r);
+            if (fallback == null || own.kind == Resolver.Attempt.Kind.FOUND
+                    || own.kind == Resolver.Attempt.Kind.WAITING) return own;
+            Resolver.Attempt other = fallback.attempt(r);
+            return other.kind == Resolver.Attempt.Kind.NOT_FOUND ? own : other;
+        }
+
+        private Resolver.Attempt attemptAlone(Resolver r) {
             DexClass cls = r.cls(r.fullName(owner));
             if (cls == null) {
                 // The owner itself is unresolved - maybe for good, maybe not yet.
@@ -382,6 +397,7 @@ public abstract class Symbol {
         private boolean reordered(Resolver r, DexClass.Method m) {
             if (!anyOrder) return false;
             String[] actual = m.parameterTypes();
+            if (actual.length != params.length) return false;
             for (int i = 0; i < actual.length; i++) {
                 if (!paramFits(ANY.equals(params[i]) ? ANY : r.descriptor(params[i]), actual[i])) return true;
             }

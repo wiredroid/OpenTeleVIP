@@ -42,9 +42,13 @@ public class RemovesContentSaving {
                     }));
                     // Telegram 12.5+/13.2+ private-chat Disable Sharing checks (all overloads):
                     Class<?> mcCls = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
+                    String peerNoFwd = AutomationResolver.resolve("MessagesController", "isPeerNoForwards", AutomationResolver.ResolverType.Method);
                     for (java.lang.reflect.Method m : mcCls.getDeclaredMethods()) {
                         String n = m.getName();
-                        if ("isPeerNoForwards".equals(n) || "isUserNoForwards".equals(n)) {
+                        boolean match = "isPeerNoForwards".equals(n) || "isUserNoForwards".equals(n)
+                                || (peerNoFwd.equals(n) && m.getReturnType() == boolean.class
+                                        && m.getParameterCount() == 1 && m.getParameterTypes()[0] == long.class);
+                        if (match) {
                             HMethod.hookMethod(m, new AbstractMethodHook() {
                                 @Override
                                 protected void beforeMethod(MethodHookParam param) {

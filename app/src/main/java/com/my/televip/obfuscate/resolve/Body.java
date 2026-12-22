@@ -88,6 +88,22 @@ public interface Body {
         };
     }
 
+    /** Calls a method with this signature on another non-platform app class (e.g. a fork's config helper). */
+    static Body callsExternal(final String returnType, final String... params) {
+        return (r, m) -> {
+            String proto = r.proto(returnType, params);
+            if (proto == null) return null;
+            for (Refs.Call c : Refs.of(r, m).calls) {
+                if (!c.owner.equals(m.owner.descriptor)
+                        && !Resolver.isPlatformType(com.my.televip.obfuscate.dex.DexNames.toJavaName(c.owner))
+                        && c.proto.equals(proto)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+    }
+
     /** Calls a method of {@code owner} named {@code name} (a name the build keeps), any signature. */
     static Body callsNamed(final String owner, final String name) {
         return (r, m) -> {

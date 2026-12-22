@@ -207,8 +207,15 @@ public final class LocalPinnedChats {
                 int event = com.my.televip.Class.ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER)
                         .getField(eventField).getInt(null);
                 String postName = AutomationResolver.resolve("NotificationCenter", "postNotificationName", AutomationResolver.ResolverType.Method);
-                nc.getClass().getMethod(postName, int.class, Object[].class)
-                        .invoke(nc, event, new Object[0]);
+                Method post = XReflect.findMethodExactIfExists(nc.getClass(), postName, int.class, Object[].class);
+                if (post != null) {
+                    post.invoke(nc, event, new Object[0]);
+                } else {
+                    Method postSwapped = XReflect.findMethodExactIfExists(nc.getClass(), postName, Object[].class, int.class);
+                    if (postSwapped != null) {
+                        postSwapped.invoke(nc, new Object[0], event);
+                    }
+                }
             }
         } catch (Throwable ignored) {
         }

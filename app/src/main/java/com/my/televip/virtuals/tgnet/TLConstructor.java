@@ -53,6 +53,16 @@ public final class TLConstructor {
     public static final int ENCRYPTED_CHAT_DISCARDED = 0x1e1c7c45;
     public static final int DECRYPTED_MESSAGE_ACTION_DELETE_MESSAGES = 0x65614304;
     public static final int DECRYPTED_MESSAGE_ACTION_FLUSH_HISTORY = 0x6719e45c;
+    // Privacy rule constructors (used when R8 obfuscates TL_privacyValue* class names, e.g. Nekogram):
+    public static final int PRIVACY_VALUE_ALLOW_ALL = 0x65427b82;
+    public static final int PRIVACY_VALUE_ALLOW_CONTACTS = 0xfffe1bac;
+    public static final int PRIVACY_VALUE_DISALLOW_ALL = 0x8b73e763;
+    public static final int PRIVACY_VALUE_ALLOW_USERS = 0xb8905fb2;
+    public static final int PRIVACY_VALUE_DISALLOW_USERS = 0xe4621141;
+    public static final int PRIVACY_VALUE_ALLOW_CHAT_PARTICIPANTS = 0x6b134e8e;
+    public static final int PRIVACY_VALUE_DISALLOW_CHAT_PARTICIPANTS = 0x41c87565;
+    public static final int PRIVACY_VALUE_ALLOW_CLOSE_FRIENDS = 0xf7e8d89b;
+    public static final int PRIVACY_VALUE_ALLOW_PREMIUM = 0xece9814b;
 
     private static final String OUTPUT_SERIALIZED_DATA = "org.telegram.tgnet.OutputSerializedData";
 

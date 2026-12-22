@@ -116,13 +116,20 @@ public class AdBlock {
                     Class<?> ncCls = ClassLoad.getClass(ClassNames.NOTIFICATION_CENTER);
                     if (ncCls == null) return;
                     Method getInst = XReflect.findMethodExactIfExists(ncCls, "getInstance", int.class);
-                    Method post = XReflect.findMethodExactIfExists(ncCls, "postNotificationName", int.class, Object[].class);
+                    String postName = AutomationResolver.resolve("NotificationCenter", "postNotificationName", AutomationResolver.ResolverType.Method);
+                    Method post = XReflect.findMethodExactIfExists(ncCls, postName, int.class, Object[].class);
+                    boolean swapped = false;
+                    if (post == null) {
+                        post = XReflect.findMethodExactIfExists(ncCls, postName, Object[].class, int.class);
+                        swapped = post != null;
+                    }
                     int eventId = ncCls.getField("updateInterfaces").getInt(null);
                     if (getInst == null || post == null) return;
                     for (int acc = 0; acc < 4; acc++) {
                         Object nc = getInst.invoke(null, acc);
                         if (nc != null) {
-                            post.invoke(nc, eventId, new Object[]{0});
+                            if (swapped) post.invoke(nc, new Object[]{0}, eventId);
+                            else post.invoke(nc, eventId, new Object[]{0});
                         }
                     }
                 } catch (Throwable ignored) {
