@@ -204,8 +204,8 @@ public class DeletedMessageDatabase extends SQLiteOpenHelper {
                     "SELECT account, dialog_id, msg_id, size_bytes FROM " + TABLE + " ORDER BY deleted_at ASC", null)) {
                 long freed = 0;
                 while (old.moveToNext() && freed < toFree) {
-                    db.delete(TABLE, "account = ? AND dialog_id = ? AND msg_id = ?",
-                            new String[]{String.valueOf(old.getLong(0)), String.valueOf(old.getLong(1)), String.valueOf(old.getInt(2))});
+                    db.execSQL("DELETE FROM " + TABLE + " WHERE account = ? AND dialog_id = ? AND msg_id = ?",
+                            new Object[]{old.getLong(0), old.getLong(1), old.getInt(2)});
                     freed += Math.max(1, old.getInt(3));
                 }
             }
@@ -219,15 +219,22 @@ public class DeletedMessageDatabase extends SQLiteOpenHelper {
                 DeletedMessageDatabase open = instance;
                 if (open != null) {
                     SQLiteDatabase db = open.getWritableDatabase();
-                    db.delete(TABLE, null, null);
+                    db.execSQL("DELETE FROM " + TABLE);
                     db.execSQL("VACUUM");
                 } else {
-                    File f = new File(getDatabasePath());
-                    if (f.exists()) SQLiteDatabase.deleteDatabase(f);
+                    deleteDatabaseFiles(new File(getDatabasePath()));
                 }
             } catch (Throwable t) {
                 Logger.e(t);
             }
         });
+    }
+
+    private static void deleteDatabaseFiles(File dbFile) {
+        String base = dbFile.getPath();
+        for (String suffix : new String[]{"", "-journal", "-wal", "-shm"}) {
+            File part = suffix.isEmpty() ? dbFile : new File(base + suffix);
+            if (part.exists()) part.delete();
+        }
     }
 }

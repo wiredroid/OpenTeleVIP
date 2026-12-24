@@ -45,7 +45,7 @@ public final class AdListUpdater {
             return;
         }
         final String target = url.trim();
-        if (!target.startsWith("https://") && !target.startsWith("http://")) {
+        if (!target.startsWith("https://")) {
             if (onComplete != null) onComplete.run();
             return;
         }

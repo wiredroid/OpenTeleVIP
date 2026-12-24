@@ -290,4 +290,42 @@ public class RegressionHardeningTest {
         assertTrue(ChatMessageCell.hasMessageId("#123 14:42", 123));
         assertFalse(ChatMessageCell.hasMessageId("14:42", 0));
     }
+
+    @Test
+    public void restrictedForwarderUsesBit26NotBit14() {
+        int bitPost = 1 << 14;
+        int bitNoForwards = 1 << 26;
+        assertEquals(bitNoForwards, com.my.televip.features.RestrictedForwarder.FLAG_NOFORWARDS);
+        // Channel post flag (bit 14) must never be treated as restricted or cleared.
+        assertFalse(com.my.televip.features.RestrictedForwarder.hasNoForwardsFlag(bitPost));
+        assertTrue(com.my.televip.features.RestrictedForwarder.hasNoForwardsFlag(bitNoForwards));
+        assertTrue(com.my.televip.features.RestrictedForwarder.hasNoForwardsFlag(bitPost | bitNoForwards));
+        assertEquals(bitPost, com.my.televip.features.RestrictedForwarder.clearNoForwardsFlag(bitPost | bitNoForwards));
+        assertEquals(bitPost, com.my.televip.features.RestrictedForwarder.clearNoForwardsFlag(bitPost));
+
+        assertTrue(com.my.televip.features.RestrictedForwarder.isImageFile(new java.io.File("photo.JPG")));
+        assertFalse(com.my.televip.features.RestrictedForwarder.isImageFile(new java.io.File("clip.mp4")));
+        assertTrue(com.my.televip.features.RestrictedForwarder.isVideoFile(new java.io.File("clip.mp4")));
+        assertFalse(com.my.televip.features.RestrictedForwarder.isVideoFile(new java.io.File("doc.pdf")));
+    }
+
+    @Test
+    public void settingsIconsContainNoIpv4LikeSubstrings() throws Exception {
+        java.util.regex.Pattern ipv4Like = java.util.regex.Pattern.compile("(?<![0-9.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![0-9.])");
+        int stringConstants = 0;
+        for (java.lang.reflect.Field f : com.my.televip.settings.ui.SettingsIcons.class.getDeclaredFields()) {
+            int mods = f.getModifiers();
+            if (java.lang.reflect.Modifier.isStatic(mods)
+                    && java.lang.reflect.Modifier.isFinal(mods)
+                    && f.getType() == String.class) {
+                f.setAccessible(true);
+                String val = (String) f.get(null);
+                assertNotNull(val);
+                assertFalse("IPv4-like substring in SettingsIcons." + f.getName() + ": " + val,
+                        ipv4Like.matcher(val).find());
+                stringConstants++;
+            }
+        }
+        assertTrue("Expected >= 10 SVG icon constants, found " + stringConstants, stringConstants >= 10);
+    }
 }

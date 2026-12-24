@@ -26,7 +26,7 @@ public class MessageDatabase extends SQLiteOpenHelper {
 
     private static final int VERSION = 2;
 
-    private final String TABLE_MESSAGES = "messages";
+    private static final String TABLE_MESSAGES = "messages";
     private final String COLUMN_ACCOUNT = "account";
     private final String COLUMN_CHAT = "chat";
     private final String COLUMN_MSG_ID = "msg_id";
@@ -212,8 +212,9 @@ public class MessageDatabase extends SQLiteOpenHelper {
     public void deleteChat(long account, long chat) {
         MessageStorage.getStorage().post(() -> {
             try {
-                getWritableDatabase().delete(TABLE_MESSAGES, COLUMN_ACCOUNT + " = ? AND " + COLUMN_CHAT + " = ?",
-                        new String[]{String.valueOf(account), String.valueOf(chat)});
+                getWritableDatabase().execSQL(
+                        "DELETE FROM " + TABLE_MESSAGES + " WHERE " + COLUMN_ACCOUNT + " = ? AND " + COLUMN_CHAT + " = ?",
+                        new Object[]{account, chat});
             } catch (Throwable t) {
                 Logger.e(t);
             }
@@ -230,16 +231,23 @@ public class MessageDatabase extends SQLiteOpenHelper {
                 MessageDatabase open = instance;
                 if (open != null) {
                     SQLiteDatabase db = open.getWritableDatabase();
-                    db.delete("messages", null, null);
+                    db.execSQL("DELETE FROM " + TABLE_MESSAGES);
                     db.execSQL("VACUUM");   // the deleted texts would otherwise stay in free pages
                 } else {
-                    File file = new File(getDataBasePath());
-                    if (file.exists()) SQLiteDatabase.deleteDatabase(file);
+                    deleteDatabaseFiles(new File(getDataBasePath()));
                 }
             } catch (Throwable t) {
                 Logger.e(t);
             }
         });
+    }
+
+    private static void deleteDatabaseFiles(File dbFile) {
+        String base = dbFile.getPath();
+        for (String suffix : new String[]{"", "-journal", "-wal", "-shm"}) {
+            File part = suffix.isEmpty() ? dbFile : new File(base + suffix);
+            if (part.exists()) part.delete();
+        }
     }
 
     private static volatile MessageDatabase instance;

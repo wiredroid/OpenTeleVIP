@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Declares optional HTTPS update check (UpdateCheck) and optional user-configured remote ad list (AdListUpdater). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Android 11+ package visibility for all supported Telegram clients & LSPatch -->
     <queries>
         <package android:name="org.telegram.messenger" />
