@@ -32,8 +32,8 @@ android {
         applicationId = "io.github.wiredroid.opentelevip"
         minSdk = 27
         targetSdk = 37
-        versionCode = 415
-        versionName = "2.2.9"
+        versionCode = 416
+        versionName = "2.2.10"
 
         vectorDrawables {
             useSupportLibrary = true

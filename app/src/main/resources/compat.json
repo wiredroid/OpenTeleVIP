@@ -1,6 +1,6 @@
 {
   "checked": "2026-12-24",
-  "module": "2.2.9",
+  "module": "2.2.10",
   "clients": {
     "org.telegram.messenger": { "name": "Telegram", "ok": ["13.4.6", "13.3.1"], "broken": [], "url": "https://telegram.org/android" },
     "org.telegram.messenger.beta": { "name": "Telegram Beta", "ok": ["13.4.7"], "broken": [], "url": "https://telegram.org/android" },

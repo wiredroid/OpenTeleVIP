@@ -38,6 +38,13 @@ public final class AdListUpdater {
     private AdListUpdater() {
     }
 
+    public static boolean isValidRemoteUrl(String url) {
+        if (url == null) return false;
+        String trimmed = url.trim();
+        if (!trimmed.startsWith("https://")) return false;
+        return trimmed.length() > "https://".length() && !trimmed.substring("https://".length()).trim().isEmpty();
+    }
+
     public static void refreshAsync(boolean force, Runnable onComplete) {
         String url = ConfigPreferences.getString(PREF_REMOTE_URL);
         if (url == null || url.trim().isEmpty()) {
@@ -45,7 +52,7 @@ public final class AdListUpdater {
             return;
         }
         final String target = url.trim();
-        if (!target.startsWith("https://")) {
+        if (!isValidRemoteUrl(target)) {
             if (onComplete != null) onComplete.run();
             return;
         }

@@ -186,6 +186,7 @@ public class SettingsActivity {
         int style = Math.max(0, Math.min(ThemeEngine.STYLE_NAMES.length - 1,
                 ConfigPreferences.getInt(ThemeEngine.PREF_COLOR_STYLE)));
         palette = ThemeEngine.build(mode, accent, style, mode == ThemeEngine.MODE_TELEGRAM ? tgDark : sysDark);
+        controller.applySystemBars(!palette.dark);
 
         int statusBar = systemDimenPx("status_bar_height");
         int navBar = systemDimenPx("navigation_bar_height");
@@ -331,18 +332,23 @@ public class SettingsActivity {
             TextView tv = makeText(labels[i], 13, selected ? palette.onPrimary : palette.textSecondary, selected);
             tv.setGravity(Gravity.CENTER);
             tv.setSingleLine(true);
-            tv.setPadding(dp(6), dp(8), dp(6), dp(8));
+            tv.setMaxLines(1);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP);
+            tv.setPadding(dp(4), dp(8), dp(4), dp(8));
             tv.setSelected(selected);
             tv.setContentDescription(labels[i] + (selected ? ", selected" : ""));
             if (selected) {
                 tv.setBackground(roundBox(palette.primary, Color.TRANSPARENT, dp(18)));
             }
+            LiquidGlassLens.attachSpring(tv);
             tv.setOnClickListener(v -> {
                 activeTab = idx;
                 renderTabs(controller);
                 renderCards(controller);
             });
-            tabBar.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            tabBar.addView(tv, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
     }
 
@@ -457,6 +463,7 @@ public class SettingsActivity {
 
         Switch sw = new Switch(context);
         sw.setChecked(ConfigPreferences.getBoolean(item.prefKey, item.defaultValue));
+        applySwitchTint(sw, palette.primary, palette.dark);
         sw.setOnCheckedChangeListener((btn, checked) -> {
             ConfigManager.syncToggle(item.prefKey, checked);
             if (onBadgeUpdate != null) onBadgeUpdate.run();
@@ -468,6 +475,19 @@ public class SettingsActivity {
         row.setOnClickListener(v -> sw.toggle());
         row.addView(sw);
         return row;
+    }
+
+    public static void applySwitchTint(Switch sw, int accentColor, boolean dark) {
+        if (sw == null) return;
+        int[][] states = new int[][]{
+                new int[]{android.R.attr.state_checked},
+                new int[]{}
+        };
+        int offThumb = dark ? 0xFF94A3B8 : 0xFF64748B;
+        int onTrack = ThemeEngine.withAlpha(accentColor, 0x77);
+        int offTrack = dark ? 0x38FFFFFF : 0x2E0F172A;
+        sw.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{accentColor, offThumb}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(states, new int[]{onTrack, offTrack}));
     }
 
     private View buildActionRow(ActionItem item) {
@@ -574,10 +594,16 @@ public class SettingsActivity {
                 .addAction(Translator.get(Keys.ExportAllChats), "Export all chats zip", "Export local chats of all accounts to HTML + JSON ZIP", this::exportAllChats)
                 .addAction(Translator.get(Keys.ExportSettings), "Export settings", "Save all OpenTeleVIP preferences to JSON", this::exportSettings)
                 .addAction(Translator.get(Keys.ImportSettings), "Import settings", "Restore preferences from JSON", () -> importSettings(controller))
-                .addAction(Translator.get(Keys.ClearSavedData), "Clear saved data", "Delete edit history, deleted archive, local read positions & flagged rows", () -> {
-                    ClearSavedData.run();
-                    Toast.makeText(context, Translator.get(Keys.SavedDataCleared), Toast.LENGTH_SHORT).show();
-                });
+                .addAction(Translator.get(Keys.ClearSavedData), "Clear saved data", "Delete edit history, deleted archive, local read positions & flagged rows", () ->
+                        dialogBuilder()
+                                .setTitle(Translator.get(Keys.ClearSavedData))
+                                .setMessage("Delete all saved deleted messages, edit history, and local read positions? This cannot be undone.")
+                                .setPositiveButton("Clear", (d, w) -> {
+                                    ClearSavedData.run();
+                                    Toast.makeText(context, Translator.get(Keys.SavedDataCleared), Toast.LENGTH_SHORT).show();
+                                })
+                                .setNegativeButton(Translator.get(Keys.Cancel), null)
+                                .show());
         list.add(deleted);
 
         CardGroup messages = new CardGroup(1, "messages", Translator.get(Keys.MessagesSettings));
@@ -620,8 +646,8 @@ public class SettingsActivity {
                 .addToggle(Translator.get(Keys.HideMenuEmojis), "Hide emojis in menus", "Plain text menus without decorative emojis", ThemeEngine.PREF_HIDE_EMOJIS, true, false, () -> controller.refresh())
                 .addAction("Glass Look (Clear → Frosted)", "Glass look slider", "Current: " + TelegramLiquidGlass.glassLook() + "%", () -> showGlassLookDialog(controller))
                 .addAction("Tab Bar Size", "Tab bar size compact standard large", tabBarSizeLabel(), () -> showTabBarSizePicker(controller))
-                .addAction("Theme Mode", "Theme mode amoled dark light", "Follow Telegram / System / Light / Dark / AMOLED Black", () -> showThemePicker(controller))
-                .addAction("Accent Colour", "Accent color swatch hex", "15 swatches + custom #RRGGBB hex color", () -> showAccentPicker(controller))
+                .addAction("Theme Mode", "Theme mode amoled dark light", "Current: " + themeModeLabel(), () -> showThemePicker(controller))
+                .addAction("Accent Colour", "Accent color swatch hex", "Current: " + accentColorLabel(), () -> showAccentPicker(controller))
                 .addAction("Colour Style", "Color style tonal vibrant monochrome", ThemeEngine.STYLE_NAMES[Math.max(0, Math.min(ThemeEngine.STYLE_NAMES.length - 1, ConfigPreferences.getInt(ThemeEngine.PREF_COLOR_STYLE)))], () -> showStylePicker(controller));
         list.add(look);
 
@@ -636,8 +662,9 @@ public class SettingsActivity {
             iface.addToggle(Translator.get(Keys.DisableNumberRounding), "Disable number rounding", "5.3K -> 5300", Keys.DisableNumberRounding, false, false, null);
         }
         if (ConfigManager.showUserID != null) {
-            iface.addToggle("Show User ID (My Profile)", "Show user id self", "Display ID under your name", "ShowUserIdSelf", false, false, null)
-                    .addToggle("Show User ID (Other Profiles)", "Show user id other", "Display ID on others' profiles", "ShowUserIdOther", false, false, null)
+            boolean legacyIdDefault = ConfigManager.showUserID.isEnable();
+            iface.addToggle("Show User ID (My Profile)", "Show user id self", "Display ID under your name", "ShowUserIdSelf", legacyIdDefault, false, null)
+                    .addToggle("Show User ID (Other Profiles)", "Show user id other", "Display ID on others' profiles", "ShowUserIdOther", legacyIdDefault, false, null)
                     .addToggle("Creation Date (Profile Menu)", "Account creation date menu", "Show approximate creation date in profile menu", "ShowCreationDateMenu", true, false, null)
                     .addToggle("Creation Date (Under Name)", "Account creation date profile", "Show creation year under profile name", "ShowCreationDateProfile", false, false, null);
         }
@@ -685,6 +712,30 @@ public class SettingsActivity {
                 ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
         return new AlertDialog.Builder(context, theme);
+    }
+
+    private String themeModeLabel() {
+        String[] labels = {"Follow Telegram", "System", "Light", "Dark", "Black (AMOLED)"};
+        int cur = Math.max(0, Math.min(labels.length - 1, ConfigPreferences.getInt(ThemeEngine.PREF_THEME_MODE)));
+        return labels[cur];
+    }
+
+    private String accentColorLabel() {
+        if (ConfigPreferences.getBoolean("UseWallpaperAccent", false) && android.os.Build.VERSION.SDK_INT >= 31) {
+            return "Wallpaper (Material You)";
+        }
+        int cur = ConfigPreferences.getInt(ThemeEngine.PREF_ACCENT_COLOR);
+        if (cur == 0) cur = ThemeEngine.ACCENT_SWATCHES[0];
+        String[] swatchNames = {
+                "Cyan", "Indigo", "Violet", "Pink", "Red", "Orange", "Amber",
+                "Yellow", "Lime", "Green", "Emerald", "Teal", "Sky", "Blue", "Slate"
+        };
+        for (int i = 0; i < ThemeEngine.ACCENT_SWATCHES.length; i++) {
+            if ((ThemeEngine.ACCENT_SWATCHES[i] & 0xFFFFFF) == (cur & 0xFFFFFF)) {
+                return swatchNames[i];
+            }
+        }
+        return String.format(Locale.US, "#%06X", (0xFFFFFF & cur));
     }
 
     private void showThemePicker(SettingsController controller) {
@@ -1040,7 +1091,20 @@ public class SettingsActivity {
                 .setTitle("Remote Ad List URL")
                 .setView(input)
                 .setPositiveButton("Save & Refresh", (d, w) -> {
-                    ConfigPreferences.putString(AdListUpdater.PREF_REMOTE_URL, input.getText().toString().trim());
+                    String url = input.getText().toString().trim();
+                    if (url.isEmpty()) {
+                        ConfigPreferences.remove(AdListUpdater.PREF_REMOTE_URL);
+                        ConfigPreferences.remove(AdListUpdater.PREF_REMOTE_CACHE);
+                        ConfigPreferences.putInt(AdListUpdater.PREF_REMOTE_COUNT, 0);
+                        AdBlock.reloadRules();
+                        Toast.makeText(context, "Remote ad list cleared", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (!AdListUpdater.isValidRemoteUrl(url)) {
+                        Toast.makeText(context, "Remote ad list URL must start with https://", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    ConfigPreferences.putString(AdListUpdater.PREF_REMOTE_URL, url);
                     AdListUpdater.refreshAsync(true, () -> AndroidUtilities.runOnUIThread(() ->
                             Toast.makeText(context, "Live list: " + AdListUpdater.cachedCount() + " rules", Toast.LENGTH_SHORT).show()));
                 })

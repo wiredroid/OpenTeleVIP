@@ -44,7 +44,7 @@ public final class ClientCompatRegistry {
     private static final String FALLBACK_COMPAT_JSON =
             "{\n"
             + "  \"checked\": \"2026-12-24\",\n"
-            + "  \"module\": \"2.2.9\",\n"
+            + "  \"module\": \"2.2.10\",\n"
             + "  \"clients\": {\n"
             + "    \"org.telegram.messenger\": { \"name\": \"Telegram\", \"ok\": [\"13.4.6\", \"13.3.1\"], \"broken\": [], \"url\": \"https://telegram.org/android\" },\n"
             + "    \"org.telegram.messenger.beta\": { \"name\": \"Telegram Beta\", \"ok\": [\"13.4.7\"], \"broken\": [], \"url\": \"https://telegram.org/android\" },\n"

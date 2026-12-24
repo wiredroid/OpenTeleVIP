@@ -30,6 +30,7 @@ import com.my.televip.Drawable.AppIconDrawable;
 import com.my.televip.compat.ClientCompatRegistry;
 import com.my.televip.features.LspatchCompat;
 import com.my.televip.logging.LogStore;
+import com.my.televip.settings.ui.SettingsActivity;
 import com.my.televip.updates.ModuleUpdateWatcher;
 import com.my.televip.utils.Utils;
 
@@ -195,6 +196,7 @@ public class CompanionActivity extends Activity {
         toggleRow.addView(tc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch sw = new Switch(this);
         sw.setChecked(LspatchCompat.isLauncherIconVisible(this));
+        SettingsActivity.applySwitchTint(sw, PRIMARY, true);
         sw.setOnCheckedChangeListener((b, checked) -> {
             LspatchCompat.setLauncherIconVisible(this, checked);
             Toast.makeText(this, checked ? "Launcher icon enabled" : "Launcher icon hidden", Toast.LENGTH_SHORT).show();

@@ -328,4 +328,25 @@ public class RegressionHardeningTest {
         }
         assertTrue("Expected >= 10 SVG icon constants, found " + stringConstants, stringConstants >= 10);
     }
+
+    @Test
+    public void adListUpdaterValidatesHttpsOnly() {
+        assertTrue(com.my.televip.features.AdListUpdater.isValidRemoteUrl("https://example.com/rules.txt"));
+        assertTrue(com.my.televip.features.AdListUpdater.isValidRemoteUrl("  https://cdn.example.org/list  "));
+        assertFalse(com.my.televip.features.AdListUpdater.isValidRemoteUrl("http://example.com/rules.txt"));
+        assertFalse(com.my.televip.features.AdListUpdater.isValidRemoteUrl("https://"));
+        assertFalse(com.my.televip.features.AdListUpdater.isValidRemoteUrl("https://   "));
+        assertFalse(com.my.televip.features.AdListUpdater.isValidRemoteUrl(""));
+        assertFalse(com.my.televip.features.AdListUpdater.isValidRemoteUrl(null));
+    }
+
+    @Test
+    public void albumFileSizesFormatsReadableUnits() {
+        assertEquals("", com.my.televip.features.AlbumFileSizes.formatBytes(0));
+        assertEquals("", com.my.televip.features.AlbumFileSizes.formatBytes(-5));
+        assertEquals("512 B", com.my.televip.features.AlbumFileSizes.formatBytes(512));
+        assertEquals("192 KB", com.my.televip.features.AlbumFileSizes.formatBytes(192 * 1024));
+        assertEquals("2.5 MB", com.my.televip.features.AlbumFileSizes.formatBytes(2621440L));
+        assertEquals("1.50 GB", com.my.televip.features.AlbumFileSizes.formatBytes(1610612736L));
+    }
 }

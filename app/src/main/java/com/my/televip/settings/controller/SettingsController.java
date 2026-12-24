@@ -46,6 +46,60 @@ public class SettingsController {
      * or colour change while it is showing.
      */
     private final List<View> hiddenViews = new ArrayList<>();
+    private Integer savedSystemBarAppearance;
+    private Integer savedSystemUiVisibility;
+
+    public void applySystemBars(boolean lightBars) {
+        try {
+            Context ctx = getContext();
+            if (!(ctx instanceof Activity)) return;
+            android.view.Window window = ((Activity) ctx).getWindow();
+            if (window == null) return;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController ic = window.getInsetsController();
+                if (ic == null) return;
+                if (savedSystemBarAppearance == null) {
+                    savedSystemBarAppearance = ic.getSystemBarsAppearance();
+                }
+                int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                ic.setSystemBarsAppearance(lightBars ? mask : 0, mask);
+            } else {
+                View decor = window.getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                if (savedSystemUiVisibility == null) {
+                    savedSystemUiVisibility = flags;
+                }
+                int mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                decor.setSystemUiVisibility(lightBars ? (flags | mask) : (flags & ~mask));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void restoreSystemBars() {
+        try {
+            Context ctx = getContext();
+            if (!(ctx instanceof Activity)) return;
+            android.view.Window window = ((Activity) ctx).getWindow();
+            if (window == null) return;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                if (savedSystemBarAppearance != null) {
+                    android.view.WindowInsetsController ic = window.getInsetsController();
+                    if (ic != null) {
+                        int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        ic.setSystemBarsAppearance(savedSystemBarAppearance, mask);
+                    }
+                    savedSystemBarAppearance = null;
+                }
+            } else if (savedSystemUiVisibility != null) {
+                window.getDecorView().setSystemUiVisibility(savedSystemUiVisibility);
+                savedSystemUiVisibility = null;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
 
     public SettingsController(Context context) {
         this.context = context;
@@ -161,6 +215,7 @@ public class SettingsController {
 
     public void hide() {
         SettingsActivity.isSettings = false;
+        restoreSystemBars();
         if (settingsView == null) return;
         try {
             // Where the view actually is beats where we think it went.
