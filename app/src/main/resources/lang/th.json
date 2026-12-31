@@ -219,5 +219,13 @@
   "JustNow": "เมื่อสักครู่",
   "MinutesAgo": "%d นาทีที่แล้ว",
   "HoursAgo": "%d ชม. ที่แล้ว",
-  "DaysAgo": "%d วันที่แล้ว"
+  "DaysAgo": "%d วันที่แล้ว",
+  "BlockMessage": "บล็อกข้อความ",
+  "BlockMessageDone": "บล็อกข้อความแล้ว ลบใน การตั้งค่า → ข้อความที่บล็อกไว้ เพื่อกู้คืน",
+  "BlockMessageEnabled": "เปิดสวิตช์หลัก บล็อกโฆษณา แล้ว",
+  "BlockMessageNoText": "ไม่สามารถบล็อกข้อความนี้ได้",
+  "ForwardToSaved": "ส่งต่อถึงข้อความที่บันทึกไว้",
+  "ForwardToSavedDone": "ส่งต่อไปยังข้อความที่บันทึกไว้แล้ว",
+  "ForwardToSavedFailed": "ส่งต่อไม่สำเร็จ",
+  "ForwardToSavedEmpty": "เลือกข้อความก่อน"
 }

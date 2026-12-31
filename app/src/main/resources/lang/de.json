@@ -219,5 +219,13 @@
   "JustNow": "gerade eben",
   "MinutesAgo": "vor %d Min.",
   "HoursAgo": "vor %d Std.",
-  "DaysAgo": "vor %d Tg."
+  "DaysAgo": "vor %d Tg.",
+  "BlockMessage": "Nachricht blockieren",
+  "BlockMessageDone": "Nachricht blockiert. Zum Wiederherstellen unter Einstellungen → Aus Nachrichten blockiert entfernen.",
+  "BlockMessageEnabled": "Hauptschalter „Werbung blockieren“ wurde aktiviert",
+  "BlockMessageNoText": "Diese Nachricht kann nicht blockiert werden",
+  "ForwardToSaved": "An Gespeicherte Nachrichten weiterleiten",
+  "ForwardToSavedDone": "An Gespeicherte Nachrichten weitergeleitet",
+  "ForwardToSavedFailed": "Weiterleiten fehlgeschlagen",
+  "ForwardToSavedEmpty": "Wähle zuerst eine Nachricht aus"
 }

@@ -219,5 +219,13 @@
   "JustNow": "刚刚",
   "MinutesAgo": "%d 分钟前",
   "HoursAgo": "%d 小时前",
-  "DaysAgo": "%d 天前"
+  "DaysAgo": "%d 天前",
+  "BlockMessage": "屏蔽此消息",
+  "BlockMessageEnabled": "已同时开启屏蔽广告总开关",
+  "BlockMessageNoText": "无法屏蔽此消息",
+  "BlockMessageDone": "已屏蔽此消息（设置 → 通过消息屏蔽的记录 可删除恢复）",
+  "ForwardToSaved": "转发到收藏",
+  "ForwardToSavedDone": "已转发到收藏",
+  "ForwardToSavedFailed": "转发失败",
+  "ForwardToSavedEmpty": "请先选中消息"
 }

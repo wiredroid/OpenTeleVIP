@@ -219,5 +219,13 @@
   "JustNow": "à l'instant",
   "MinutesAgo": "il y a %d min",
   "HoursAgo": "il y a %d h",
-  "DaysAgo": "il y a %d j"
+  "DaysAgo": "il y a %d j",
+  "BlockMessage": "Bloquer le message",
+  "BlockMessageDone": "Message bloqué. Supprimez-le dans Paramètres → Bloqués depuis les messages pour le restaurer.",
+  "BlockMessageEnabled": "L'interrupteur principal Bloquer les publicités a été activé",
+  "BlockMessageNoText": "Impossible de bloquer ce message",
+  "ForwardToSaved": "Transférer vers Messages enregistrés",
+  "ForwardToSavedDone": "Transféré vers Messages enregistrés",
+  "ForwardToSavedFailed": "Échec du transfert",
+  "ForwardToSavedEmpty": "Sélectionnez d'abord un message"
 }

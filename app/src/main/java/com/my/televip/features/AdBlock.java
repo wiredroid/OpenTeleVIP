@@ -70,10 +70,31 @@ public class AdBlock {
 
     public static final String PREF_USE_BUILTIN = "AdFilterBuiltin";
     public static final String PREF_CUSTOM_RULES = "AdFilterCustomRules";
+    public static final String PREF_MESSAGE_BLOCKS = "AdFilterMessageBlocks";
     public static final String PREF_USE_REMOTE = "AdFilterRemoteEnabled";
 
     private static final AdFilterEngine FILTER_ENGINE = new AdFilterEngine();
     private static volatile boolean rulesLoaded = false;
+    private static volatile Set<String> blockedMessageKeys = Collections.emptySet();
+
+    /** Stable identity key for "block this message" rules: peer (user/chat/channel) + message id. */
+    public static String messageKey(com.my.televip.virtuals.tgnet.TLRPC.Message msg) {
+        if (msg == null) return null;
+        try {
+            int id = msg.getID();
+            if (id == 0) return null;
+            com.my.televip.virtuals.tgnet.TLRPC.Peer peer = msg.getPeer_id();
+            if (peer == null) return null;
+            long uid = peer.getUser_id();
+            if (uid != 0) return "msg:u:" + uid + ":" + id;
+            long cid = peer.getChat_id();
+            if (cid != 0) return "msg:c:" + cid + ":" + id;
+            long chid = peer.getChannel_id();
+            if (chid != 0) return "msg:h:" + chid + ":" + id;
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
 
     public static AdFilterEngine engine() {
         if (!rulesLoaded) reloadRules();
@@ -94,6 +115,17 @@ public class AdBlock {
             if (custom != null && !custom.isEmpty()) {
                 combined.addAll(AdFilterEngine.parseLines(custom));
             }
+            // Rules created by long-pressing a message (kept apart from the custom ad list).
+            // "msg:<peer>:<id>" entries hide one exact message identity; other lines are keywords.
+            Set<String> keys = new HashSet<>();
+            String messageBlocks = com.my.televip.Configs.ConfigPreferences.getString(PREF_MESSAGE_BLOCKS);
+            if (messageBlocks != null && !messageBlocks.isEmpty()) {
+                for (String line : AdFilterEngine.parseLines(messageBlocks)) {
+                    if (line.startsWith("msg:")) keys.add(line);
+                    else combined.add(line);
+                }
+            }
+            blockedMessageKeys = keys;
             if (com.my.televip.Configs.ConfigPreferences.getBoolean(PREF_USE_REMOTE, false)) {
                 String remote = com.my.televip.Configs.ConfigPreferences.getString(AdListUpdater.PREF_REMOTE_CACHE);
                 if (remote != null && !remote.isEmpty()) {
@@ -191,16 +223,23 @@ public class AdBlock {
         if (!enabled() || messageOwner == null) return false;
         try {
             AdFilterEngine eng = engine();
-            if (eng.ruleCount() == 0) return false;
+            if (eng.ruleCount() == 0 && blockedMessageKeys.isEmpty()) return false;
 
             com.my.televip.virtuals.tgnet.TLRPC.Message wrapped =
                     new com.my.televip.virtuals.tgnet.TLRPC.Message(messageOwner);
 
-            // Never block outgoing messages (TL_message.flags bit 1 = out).
+            if (!blockedMessageKeys.isEmpty()) {
+                String key = messageKey(wrapped);
+                if (key != null && blockedMessageKeys.contains(key)) return true;
+            }
+
+            // Outgoing messages are not filtered, except in Saved Messages (self chat): forwarded
+            // copies there are outgoing and must be blockable / restorable like any other message.
             try {
-                if ((wrapped.getFlags() & 2) != 0) return false;
+                if ((wrapped.getFlags() & 2) != 0 && !isSavedMessages(messageOwner)) return false;
             } catch (Throwable ignored) {
             }
+            if (eng.ruleCount() == 0) return false;
 
             long groupedId = 0;
             try {
@@ -210,97 +249,161 @@ public class AdBlock {
             }
             if (eng.isGroupBlocked(groupedId)) return true;
 
-            String text = null;
-            try {
-                text = wrapped.getMessage();
-            } catch (Throwable ignored) {
-            }
+            MessageContent content = extractMessageContent(messageOwner);
+            boolean hit = eng.matches(content.text, content.urls, content.handles);
+            if (hit && groupedId != 0) eng.markGroupBlocked(groupedId);
+            return hit;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
 
-            java.util.List<String> urls = new java.util.ArrayList<>();
-            java.util.List<String> handles = new java.util.ArrayList<>();
-            // Extract @handles from message text
-            if (text != null) {
-                java.util.regex.Matcher hm = java.util.regex.Pattern.compile("@([A-Za-z0-9_]{4,32})").matcher(text);
-                while (hm.find()) handles.add(hm.group(1));
-            }
-            // Extract URLs from message entities
-            try {
-                Object entsObj = messageOwner.getClass().getField("entities").get(messageOwner);
-                if (entsObj instanceof java.util.List) {
-                    for (Object ent : (java.util.List<?>) entsObj) {
-                        if (ent == null) continue;
-                        try {
-                            Object u = ent.getClass().getField("url").get(ent);
-                            if (u instanceof String && !((String) u).isEmpty()) urls.add((String) u);
-                        } catch (Throwable ignored) {
-                        }
+    /** The text, URLs and usernames a message can be matched on. */
+    public static final class MessageContent {
+        public final String text;
+        public final java.util.List<String> urls;
+        public final java.util.List<String> handles;
+
+        MessageContent(String text, java.util.List<String> urls, java.util.List<String> handles) {
+            this.text = text;
+            this.urls = urls;
+            this.handles = handles;
+        }
+
+        public boolean hasMatchableContent() {
+            if (text != null && !text.trim().isEmpty()) return true;
+            return !urls.isEmpty() || !handles.isEmpty();
+        }
+    }
+
+    /** Collects everything {@link AdFilterEngine#matches} looks at for one TLRPC.Message. */
+    public static MessageContent extractMessageContent(Object messageOwner) {
+        String text = null;
+        try {
+            text = new com.my.televip.virtuals.tgnet.TLRPC.Message(messageOwner).getMessage();
+        } catch (Throwable ignored) {
+        }
+
+        java.util.List<String> urls = new java.util.ArrayList<>();
+        java.util.List<String> handles = new java.util.ArrayList<>();
+        // Extract @handles from message text
+        if (text != null) {
+            java.util.regex.Matcher hm = java.util.regex.Pattern.compile("@([A-Za-z0-9_]{4,32})").matcher(text);
+            while (hm.find()) handles.add(hm.group(1));
+        }
+        // Extract URLs from message entities
+        try {
+            Object entsObj = messageOwner.getClass().getField("entities").get(messageOwner);
+            if (entsObj instanceof java.util.List) {
+                for (Object ent : (java.util.List<?>) entsObj) {
+                    if (ent == null) continue;
+                    try {
+                        Object u = ent.getClass().getField("url").get(ent);
+                        if (u instanceof String && !((String) u).isEmpty()) urls.add((String) u);
+                    } catch (Throwable ignored) {
                     }
                 }
-            } catch (Throwable ignored) {
             }
-            // Extract URL from media webpage preview
-            try {
-                Object media = messageOwner.getClass().getField("media").get(messageOwner);
-                if (media != null) {
-                    Object wp = media.getClass().getField("webpage").get(media);
-                    if (wp != null) {
-                        try {
-                            Object u = wp.getClass().getField("url").get(wp);
-                            if (u instanceof String && !((String) u).isEmpty()) urls.add((String) u);
-                        } catch (Throwable ignored) {
-                        }
-                        try {
-                            Object du = wp.getClass().getField("display_url").get(wp);
-                            if (du instanceof String && !((String) du).isEmpty()) urls.add((String) du);
-                        } catch (Throwable ignored) {
-                        }
+        } catch (Throwable ignored) {
+        }
+        // Extract URL from media webpage preview
+        try {
+            Object media = messageOwner.getClass().getField("media").get(messageOwner);
+            if (media != null) {
+                Object wp = media.getClass().getField("webpage").get(media);
+                if (wp != null) {
+                    try {
+                        Object u = wp.getClass().getField("url").get(wp);
+                        if (u instanceof String && !((String) u).isEmpty()) urls.add((String) u);
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        Object du = wp.getClass().getField("display_url").get(wp);
+                        if (du instanceof String && !((String) du).isEmpty()) urls.add((String) du);
+                    } catch (Throwable ignored) {
                     }
                 }
-            } catch (Throwable ignored) {
             }
-            // Extract forward source name as handle candidate
-            try {
-                Object fwd = messageOwner.getClass().getField("fwd_from").get(messageOwner);
-                if (fwd != null) {
-                    Object fn = fwd.getClass().getField("from_name").get(fwd);
-                    if (fn instanceof String && !((String) fn).isEmpty()) handles.add((String) fn);
-                }
-            } catch (Throwable ignored) {
+        } catch (Throwable ignored) {
+        }
+        // Extract forward source name as handle candidate
+        try {
+            Object fwd = messageOwner.getClass().getField("fwd_from").get(messageOwner);
+            if (fwd != null) {
+                Object fn = fwd.getClass().getField("from_name").get(fwd);
+                if (fn instanceof String && !((String) fn).isEmpty()) handles.add((String) fn);
             }
-            // Extract inline keyboard button URLs if present
-            try {
-                java.lang.reflect.Field rm = messageOwner.getClass().getField("reply_markup");
-                Object markup = rm.get(messageOwner);
-                if (markup != null) {
-                    java.lang.reflect.Field rowsF = markup.getClass().getField("rows");
-                    Object rowsObj = rowsF.get(markup);
-                    if (rowsObj instanceof java.util.List) {
-                        for (Object row : (java.util.List<?>) rowsObj) {
-                            if (row == null) continue;
-                            java.lang.reflect.Field btnsF = row.getClass().getField("buttons");
-                            Object btnsObj = btnsF.get(row);
-                            if (btnsObj instanceof java.util.List) {
-                                for (Object btn : (java.util.List<?>) btnsObj) {
-                                    if (btn == null) continue;
-                                    try {
-                                        java.lang.reflect.Field urlF = btn.getClass().getField("url");
-                                        Object u = urlF.get(btn);
-                                        if (u instanceof String && !((String) u).isEmpty()) urls.add((String) u);
-                                    } catch (Throwable ignored) {
-                                    }
+        } catch (Throwable ignored) {
+        }
+        // Extract inline keyboard button URLs if present
+        try {
+            java.lang.reflect.Field rm = messageOwner.getClass().getField("reply_markup");
+            Object markup = rm.get(messageOwner);
+            if (markup != null) {
+                java.lang.reflect.Field rowsF = markup.getClass().getField("rows");
+                Object rowsObj = rowsF.get(markup);
+                if (rowsObj instanceof java.util.List) {
+                    for (Object row : (java.util.List<?>) rowsObj) {
+                        if (row == null) continue;
+                        java.lang.reflect.Field btnsF = row.getClass().getField("buttons");
+                        Object btnsObj = btnsF.get(row);
+                        if (btnsObj instanceof java.util.List) {
+                            for (Object btn : (java.util.List<?>) btnsObj) {
+                                if (btn == null) continue;
+                                try {
+                                    java.lang.reflect.Field urlF = btn.getClass().getField("url");
+                                    Object u = urlF.get(btn);
+                                    if (u instanceof String && !((String) u).isEmpty()) urls.add((String) u);
+                                } catch (Throwable ignored) {
                                 }
                             }
                         }
                     }
                 }
-            } catch (Throwable ignored) {
             }
+        } catch (Throwable ignored) {
+        }
+        return new MessageContent(text, urls, handles);
+    }
 
-            boolean hit = eng.matches(text, urls, handles);
-            if (hit && groupedId != 0) eng.markGroupBlocked(groupedId);
-            return hit;
+    /** True when the message lives in Saved Messages (peer is the signed-in user). */
+    private static boolean isSavedMessages(Object messageOwner) {
+        try {
+            Object peer = messageOwner.getClass().getField("peer_id").get(messageOwner);
+            if (peer == null) return false;
+            long peerUser = peer.getClass().getField("user_id").getLong(peer);
+            if (peerUser == 0) return false;
+            long self = selfUserId();
+            return self != 0 && peerUser == self;
         } catch (Throwable ignored) {
             return false;
+        }
+    }
+
+    private static volatile long cachedSelfUserId = 0;
+
+    public static long selfUserId() {
+        if (cachedSelfUserId != 0) return cachedSelfUserId;
+        try {
+            Class<?> uc = ClassLoad.getClass(ClassNames.USER_CONFIG);
+            if (uc == null) return 0;
+            Object[] instances = null;
+            for (java.lang.reflect.Field f : uc.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.getType().isArray()
+                        && f.getType().getComponentType() == uc) {
+                    f.setAccessible(true);
+                    instances = (Object[]) f.get(null);
+                    break;
+                }
+            }
+            if (instances == null) return 0;
+            int account = com.my.televip.virtuals.messenger.UserConfig.getSelectedAccount();
+            if (account < 0 || account >= instances.length || instances[account] == null) return 0;
+            long id = new com.my.televip.virtuals.messenger.UserConfig(instances[account]).getClientUserId();
+            if (id != 0) cachedSelfUserId = id;
+            return id;
+        } catch (Throwable t) {
+            return 0;
         }
     }
 
@@ -341,6 +444,18 @@ public class AdBlock {
         }
     }
 
+    private static boolean isBlockedCell(Object cellObj) {
+        try {
+            com.my.televip.virtuals.ui.Cells.ChatMessageCell cell =
+                    new com.my.televip.virtuals.ui.Cells.ChatMessageCell(cellObj);
+            com.my.televip.virtuals.messenger.MessageObject mo = cell.getMessageObject();
+            return mo != null && mo.getMessageObject() != null && mo.getMessageOwner() != null
+                    && isMessageBlocked(mo.getMessageOwner().message);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /** Collapses blocked ad cells to 0x0 and skips drawing so no gaps or stray buttons remain. */
     private static void hideBlockedMessageCells() {
         Class<?> cellClass = ClassLoad.getClass(ClassNames.CHAT_MESSAGE_CELL);
@@ -350,19 +465,13 @@ public class AdBlock {
             HMethod.hookMethod(onMeasure, new AbstractMethodHook() {
                 @Override
                 protected void afterMethod(MethodHookParam param) {
-                    if (!enabled()) return;
+                    if (!enabled() || !isBlockedCell(param.thisObject)) return;
                     try {
-                        com.my.televip.virtuals.ui.Cells.ChatMessageCell cell =
-                                new com.my.televip.virtuals.ui.Cells.ChatMessageCell(param.thisObject);
-                        com.my.televip.virtuals.messenger.MessageObject mo = cell.getMessageObject();
-                        if (mo != null && mo.getMessageObject() != null && mo.getMessageOwner() != null
-                                && isMessageBlocked(mo.getMessageOwner().message)) {
-                            Method setDim = XReflect.findMethodExactIfExists(android.view.View.class,
-                                    "setMeasuredDimension", int.class, int.class);
-                            if (setDim != null) {
-                                setDim.setAccessible(true);
-                                setDim.invoke(param.thisObject, 0, 0);
-                            }
+                        Method setDim = XReflect.findMethodExactIfExists(android.view.View.class,
+                                "setMeasuredDimension", int.class, int.class);
+                        if (setDim != null) {
+                            setDim.setAccessible(true);
+                            setDim.invoke(param.thisObject, 0, 0);
                         }
                     } catch (Throwable ignored) {
                     }
@@ -374,19 +483,26 @@ public class AdBlock {
             HMethod.hookMethod(onDraw, new AbstractMethodHook() {
                 @Override
                 protected void beforeMethod(MethodHookParam param) {
-                    if (!enabled()) return;
-                    try {
-                        com.my.televip.virtuals.ui.Cells.ChatMessageCell cell =
-                                new com.my.televip.virtuals.ui.Cells.ChatMessageCell(param.thisObject);
-                        com.my.televip.virtuals.messenger.MessageObject mo = cell.getMessageObject();
-                        if (mo != null && mo.getMessageObject() != null && mo.getMessageOwner() != null
-                                && isMessageBlocked(mo.getMessageOwner().message)) {
-                            param.setResult(null);
-                        }
-                    } catch (Throwable ignored) {
-                    }
+                    if (enabled() && isBlockedCell(param.thisObject)) param.setResult(null);
                 }
             });
+        }
+
+        // ChatActivity's list draws each cell's sender avatar itself in drawChild (outside onDraw),
+        // so returning null here removes the leftover avatar of a blocked message.
+        try {
+            Method getAvatar = XReflect.findMethodExactIfExists(cellClass, "getAvatarImage");
+            if (getAvatar != null) {
+                HMethod.hookMethod(getAvatar, new AbstractMethodHook() {
+                    @Override
+                    protected void beforeMethod(MethodHookParam param) {
+                        if (enabled() && isBlockedCell(param.thisObject)) param.setResult(null);
+                    }
+                });
+                Logger.l("AdBlock: avatar hide hook installed");
+            }
+        } catch (Throwable t) {
+            Logger.l("AdBlock: avatar hide hook failed: " + t);
         }
 
         // Hide pinned-ad bar in ChatActivity when the current pinned message matches ad rules.

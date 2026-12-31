@@ -219,5 +219,13 @@
   "JustNow": "agora",
   "MinutesAgo": "há %d min",
   "HoursAgo": "há %d h",
-  "DaysAgo": "há %d d"
+  "DaysAgo": "há %d d",
+  "BlockMessage": "Bloquear mensagem",
+  "BlockMessageDone": "Mensagem bloqueada. Remova-a em Configurações → Bloqueados de mensagens para restaurar.",
+  "BlockMessageEnabled": "A chave principal Bloquear anúncios foi ativada",
+  "BlockMessageNoText": "Não é possível bloquear esta mensagem",
+  "ForwardToSaved": "Encaminhar para Mensagens salvas",
+  "ForwardToSavedDone": "Encaminhado para Mensagens salvas",
+  "ForwardToSavedFailed": "Falha ao encaminhar",
+  "ForwardToSavedEmpty": "Selecione uma mensagem primeiro"
 }

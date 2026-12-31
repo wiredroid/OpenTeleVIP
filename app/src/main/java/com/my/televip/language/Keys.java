@@ -177,4 +177,12 @@ public class Keys {
     public static final String MinutesAgo = "MinutesAgo";
     public static final String HoursAgo = "HoursAgo";
     public static final String DaysAgo = "DaysAgo";
+    public static final String BlockMessage = "BlockMessage";
+    public static final String BlockMessageEnabled = "BlockMessageEnabled";
+    public static final String BlockMessageNoText = "BlockMessageNoText";
+    public static final String BlockMessageDone = "BlockMessageDone";
+    public static final String ForwardToSaved = "ForwardToSaved";
+    public static final String ForwardToSavedDone = "ForwardToSavedDone";
+    public static final String ForwardToSavedFailed = "ForwardToSavedFailed";
+    public static final String ForwardToSavedEmpty = "ForwardToSavedEmpty";
 }

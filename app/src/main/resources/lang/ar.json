@@ -219,5 +219,13 @@
   "JustNow": "الآن",
   "MinutesAgo": "منذ %d د",
   "HoursAgo": "منذ %d س",
-  "DaysAgo": "منذ %d ي"
+  "DaysAgo": "منذ %d ي",
+  "BlockMessage": "حظر الرسالة",
+  "BlockMessageDone": "تم حظر الرسالة. احذفها من الإعدادات → الرسائل المحظورة من الرسائل للاستعادة.",
+  "BlockMessageEnabled": "تم تشغيل المفتاح الرئيسي لحظر الإعلانات",
+  "BlockMessageNoText": "لا يمكن حظر هذه الرسالة",
+  "ForwardToSaved": "إعادة التوجيه إلى الرسائل المحفوظة",
+  "ForwardToSavedDone": "تمت إعادة التوجيه إلى الرسائل المحفوظة",
+  "ForwardToSavedFailed": "فشلت إعادة التوجيه",
+  "ForwardToSavedEmpty": "اختر رسالة أولاً"
 }

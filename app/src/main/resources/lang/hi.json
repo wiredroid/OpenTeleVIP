@@ -219,5 +219,13 @@
   "JustNow": "अभी",
   "MinutesAgo": "%d मिनट पहले",
   "HoursAgo": "%d घंटे पहले",
-  "DaysAgo": "%d दिन पहले"
+  "DaysAgo": "%d दिन पहले",
+  "BlockMessage": "संदेश ब्लॉक करें",
+  "BlockMessageDone": "संदेश ब्लॉक हो गया। बहाल करने के लिए सेटिंग्स → संदेशों से ब्लॉक किए गए में इसे हटाएँ।",
+  "BlockMessageEnabled": "विज्ञापन ब्लॉक मुख्य स्विच चालू हो गया",
+  "BlockMessageNoText": "यह संदेश ब्लॉक नहीं किया जा सकता",
+  "ForwardToSaved": "सहेजे गए संदेशों में अग्रेषित करें",
+  "ForwardToSavedDone": "सहेजे गए संदेशों में अग्रेषित किया गया",
+  "ForwardToSavedFailed": "अग्रेषित विफल",
+  "ForwardToSavedEmpty": "पहले एक संदेश चुनें"
 }

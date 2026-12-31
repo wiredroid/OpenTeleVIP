@@ -219,5 +219,13 @@
   "JustNow": "vừa xong",
   "MinutesAgo": "%d phút trước",
   "HoursAgo": "%d giờ trước",
-  "DaysAgo": "%d ngày trước"
+  "DaysAgo": "%d ngày trước",
+  "BlockMessage": "Chặn tin nhắn",
+  "BlockMessageDone": "Đã chặn tin nhắn. Xóa trong Cài đặt → Bị chặn từ tin nhắn để khôi phục.",
+  "BlockMessageEnabled": "Đã bật công tắc chính Chặn quảng cáo",
+  "BlockMessageNoText": "Không thể chặn tin nhắn này",
+  "ForwardToSaved": "Chuyển tiếp đến Tin nhắn đã lưu",
+  "ForwardToSavedDone": "Đã chuyển tiếp đến Tin nhắn đã lưu",
+  "ForwardToSavedFailed": "Chuyển tiếp thất bại",
+  "ForwardToSavedEmpty": "Hãy chọn một tin nhắn trước"
 }

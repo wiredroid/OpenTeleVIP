@@ -219,5 +219,13 @@
   "JustNow": "たった今",
   "MinutesAgo": "%d 分前",
   "HoursAgo": "%d 時間前",
-  "DaysAgo": "%d 日前"
+  "DaysAgo": "%d 日前",
+  "BlockMessage": "メッセージをブロック",
+  "BlockMessageDone": "メッセージをブロックしました。復元するには設定 → メッセージからブロックした項目を削除してください。",
+  "BlockMessageEnabled": "広告ブロックのマスタースイッチがオンになりました",
+  "BlockMessageNoText": "このメッセージはブロックできません",
+  "ForwardToSaved": "保存済みメッセージに転送",
+  "ForwardToSavedDone": "保存済みメッセージに転送しました",
+  "ForwardToSavedFailed": "転送に失敗しました",
+  "ForwardToSavedEmpty": "先にメッセージを選択してください"
 }

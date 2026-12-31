@@ -255,5 +255,13 @@
   "JustNow": "только что",
   "MinutesAgo": "%d мин назад",
   "HoursAgo": "%d ч назад",
-  "DaysAgo": "%d дн назад"
+  "DaysAgo": "%d дн назад",
+  "BlockMessage": "Заблокировать сообщение",
+  "BlockMessageDone": "Сообщение заблокировано. Чтобы восстановить, удалите его в Настройки → Заблокированные из сообщений.",
+  "BlockMessageEnabled": "Включён главный переключатель блокировки рекламы",
+  "BlockMessageNoText": "Это сообщение нельзя заблокировать",
+  "ForwardToSaved": "Переслать в Избранное",
+  "ForwardToSavedDone": "Переслано в Избранное",
+  "ForwardToSavedFailed": "Не удалось переслать",
+  "ForwardToSavedEmpty": "Сначала выберите сообщение"
 }

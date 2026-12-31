@@ -219,5 +219,13 @@
   "JustNow": "az önce",
   "MinutesAgo": "%d dk önce",
   "HoursAgo": "%d sa önce",
-  "DaysAgo": "%d g önce"
+  "DaysAgo": "%d g önce",
+  "BlockMessage": "Mesajı engelle",
+  "BlockMessageDone": "Mesaj engellendi. Geri yüklemek için Ayarlar → Mesajlardan Engellenenler bölümünden kaldırın.",
+  "BlockMessageEnabled": "Reklamları engelle ana anahtarı açıldı",
+  "BlockMessageNoText": "Bu mesaj engellenemiyor",
+  "ForwardToSaved": "Kaydedilen Mesajlara ilet",
+  "ForwardToSavedDone": "Kaydedilen Mesajlara iletildi",
+  "ForwardToSavedFailed": "İletme başarısız",
+  "ForwardToSavedEmpty": "Önce bir mesaj seçin"
 }

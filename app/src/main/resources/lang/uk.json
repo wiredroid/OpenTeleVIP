@@ -219,5 +219,13 @@
   "JustNow": "щойно",
   "MinutesAgo": "%d хв тому",
   "HoursAgo": "%d год тому",
-  "DaysAgo": "%d дн тому"
+  "DaysAgo": "%d дн тому",
+  "BlockMessage": "Заблокувати повідомлення",
+  "BlockMessageDone": "Повідомлення заблоковано. Щоб відновити, видаліть його в Налаштування → Заблоковані з повідомлень.",
+  "BlockMessageEnabled": "Увімкнено головний перемикач блокування реклами",
+  "BlockMessageNoText": "Це повідомлення не можна заблокувати",
+  "ForwardToSaved": "Переслати в Збережене",
+  "ForwardToSavedDone": "Переслано в Збережене",
+  "ForwardToSavedFailed": "Не вдалося переслати",
+  "ForwardToSavedEmpty": "Спершу виберіть повідомлення"
 }

@@ -387,6 +387,7 @@ public class ConfigManager {
             runSafely(com.my.televip.features.PhoneProtection::init);
             runSafely(() -> com.my.televip.features.DeletedMessageMenu.init(context));
             runSafely(com.my.televip.features.MessageDetails::init);
+            runSafely(() -> com.my.televip.features.AdRuleFromMessage.init(context));
             runSafely(com.my.televip.features.AlbumFileSizes::init);
             runSafely(com.my.televip.features.LocalPinnedChats::init);
             runSafely(com.my.televip.features.LocalPeerAppearance::init);

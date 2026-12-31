@@ -219,5 +219,13 @@
   "JustNow": "just now",
   "MinutesAgo": "%d min ago",
   "HoursAgo": "%d h ago",
-  "DaysAgo": "%d d ago"
+  "DaysAgo": "%d d ago",
+  "BlockMessage": "Block Message",
+  "BlockMessageEnabled": "Block Ads master switch was turned on",
+  "BlockMessageNoText": "This message can't be blocked",
+  "BlockMessageDone": "Message blocked. Remove it in Settings → Blocked From Messages to restore.",
+  "ForwardToSaved": "Forward to Saved Messages",
+  "ForwardToSavedDone": "Forwarded to Saved Messages",
+  "ForwardToSavedFailed": "Forward failed",
+  "ForwardToSavedEmpty": "Select a message first"
 }

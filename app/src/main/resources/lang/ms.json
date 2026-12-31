@@ -219,5 +219,13 @@
   "JustNow": "baru sahaja",
   "MinutesAgo": "%d min lalu",
   "HoursAgo": "%d jam lalu",
-  "DaysAgo": "%d hari lalu"
+  "DaysAgo": "%d hari lalu",
+  "BlockMessage": "Sekat mesej",
+  "BlockMessageDone": "Mesej disekat. Padamkannya dalam Tetapan → Disekat daripada Mesej untuk memulihkan.",
+  "BlockMessageEnabled": "Suis utama Sekat Iklan telah dihidupkan",
+  "BlockMessageNoText": "Mesej ini tidak boleh disekat",
+  "ForwardToSaved": "Majukan ke Mesej Tersimpan",
+  "ForwardToSavedDone": "Diteruskan ke Mesej Tersimpan",
+  "ForwardToSavedFailed": "Gagal memajukan",
+  "ForwardToSavedEmpty": "Pilih mesej dahulu"
 }

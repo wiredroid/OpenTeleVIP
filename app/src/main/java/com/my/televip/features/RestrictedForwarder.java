@@ -207,6 +207,14 @@ public final class RestrictedForwarder {
         return false;
     }
 
+    /** True when forwarding this message is restricted by its message flag or its chat's setting. */
+    public static boolean isMessageRestricted(MessageObject mo) {
+        if (mo == null) return false;
+        TLRPC.Message owner = mo.getMessageOwner();
+        if (owner == null || owner.message == null) return false;
+        return isRestricted(mo, owner);
+    }
+
     private static Object findReplyToTopMsg(Object[] args) {
         if (args == null) return null;
         Class<?> moClass = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);

@@ -219,5 +219,13 @@
   "JustNow": "ابھی",
   "MinutesAgo": "%d منٹ پہلے",
   "HoursAgo": "%d گھنٹے پہلے",
-  "DaysAgo": "%d دن پہلے"
+  "DaysAgo": "%d دن پہلے",
+  "BlockMessage": "پیغام مسدود کریں",
+  "BlockMessageDone": "پیغام مسدود ہو گیا۔ بحال کرنے کے لیے ترتیبات → پیغامات سے مسدود میں اسے حذف کریں۔",
+  "BlockMessageEnabled": "اشتہارات مسدود کرنے کا ماسٹر سوئچ آن ہو گیا",
+  "BlockMessageNoText": "یہ پیغام مسدود نہیں کیا جا سکتا",
+  "ForwardToSaved": "محفوظ پیغامات میں فارورڈ کریں",
+  "ForwardToSavedDone": "محفوظ پیغامات میں فارورڈ ہو گیا",
+  "ForwardToSavedFailed": "فارورڈ ناکام",
+  "ForwardToSavedEmpty": "پہلے ایک پیغام منتخب کریں"
 }

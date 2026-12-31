@@ -219,5 +219,13 @@
   "JustNow": "baru saja",
   "MinutesAgo": "%d mnt lalu",
   "HoursAgo": "%d jam lalu",
-  "DaysAgo": "%d hari lalu"
+  "DaysAgo": "%d hari lalu",
+  "BlockMessage": "Blokir pesan",
+  "BlockMessageDone": "Pesan diblokir. Hapus di Pengaturan → Diblokir dari Pesan untuk memulihkan.",
+  "BlockMessageEnabled": "Sakelar utama Blokir Iklan diaktifkan",
+  "BlockMessageNoText": "Pesan ini tidak dapat diblokir",
+  "ForwardToSaved": "Teruskan ke Pesan Tersimpan",
+  "ForwardToSavedDone": "Diteruskan ke Pesan Tersimpan",
+  "ForwardToSavedFailed": "Gagal meneruskan",
+  "ForwardToSavedEmpty": "Pilih pesan terlebih dahulu"
 }

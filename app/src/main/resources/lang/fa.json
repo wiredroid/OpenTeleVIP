@@ -219,5 +219,13 @@
   "JustNow": "همین الان",
   "MinutesAgo": "%d دقیقه پیش",
   "HoursAgo": "%d ساعت پیش",
-  "DaysAgo": "%d روز پیش"
+  "DaysAgo": "%d روز پیش",
+  "BlockMessage": "مسدود کردن پیام",
+  "BlockMessageDone": "پیام مسدود شد. برای بازگردانی از تنظیمات → مسدودشده از پیام‌ها حذف کنید.",
+  "BlockMessageEnabled": "کلید اصلی مسدودسازی تبلیغات روشن شد",
+  "BlockMessageNoText": "این پیام قابل مسدود کردن نیست",
+  "ForwardToSaved": "ارسال به پیام‌های ذخیره‌شده",
+  "ForwardToSavedDone": "به پیام‌های ذخیره‌شده ارسال شد",
+  "ForwardToSavedFailed": "ارسال ناموفق بود",
+  "ForwardToSavedEmpty": "ابتدا یک پیام انتخاب کنید"
 }
