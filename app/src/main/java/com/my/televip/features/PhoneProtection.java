@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -79,6 +80,11 @@ public final class PhoneProtection {
             Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private PhoneProtection() {
+    }
+
+    private static String tr(String en, String zh) {
+        String lang = Translator.getLanguage();
+        return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("zh") ? zh : en;
     }
 
     public static void init() {
@@ -123,7 +129,7 @@ public final class PhoneProtection {
 
     /** Pure helper: formats Telegram privacy rule class simple names into readable status text. */
     public static String formatPrivacyRuleNames(List<String> ruleClassNames) {
-        if (ruleClassNames == null || ruleClassNames.isEmpty()) return "Unknown";
+        if (ruleClassNames == null || ruleClassNames.isEmpty()) return tr("Unknown", "未知");
         String base = null;
         boolean hasExceptions = false;
         for (String rn : ruleClassNames) {
@@ -134,15 +140,15 @@ public final class PhoneProtection {
                 continue;
             }
             if (base == null) {
-                if (rn.contains("AllowAll")) base = "Everyone";
-                else if (rn.contains("AllowContacts")) base = "My contacts";
-                else if (rn.contains("DisallowAll")) base = "Nobody";
-                else if (rn.contains("AllowCloseFriends")) base = "Close friends";
-                else if (rn.contains("AllowPremium")) base = "Premium users";
+                if (rn.contains("AllowAll")) base = tr("Everyone", "所有人");
+                else if (rn.contains("AllowContacts")) base = tr("My contacts", "我的联系人");
+                else if (rn.contains("DisallowAll")) base = tr("Nobody", "没有人");
+                else if (rn.contains("AllowCloseFriends")) base = tr("Close friends", "密友");
+                else if (rn.contains("AllowPremium")) base = tr("Premium users", "Premium 用户");
             }
         }
-        if (base == null) return "Unknown";
-        return hasExceptions ? base + " (+exceptions)" : base;
+        if (base == null) return tr("Unknown", "未知");
+        return hasExceptions ? base + tr(" (+exceptions)", "（含例外）") : base;
     }
 
     /** Pure helper: maps TL privacy-value constructor IDs back to canonical TL names for R8-obfuscated builds. */
@@ -172,7 +178,7 @@ public final class PhoneProtection {
     }
 
     private static String formatPrivacyRules(ArrayList<?> rules) {
-        if (rules == null || rules.isEmpty()) return "Unknown";
+        if (rules == null || rules.isEmpty()) return tr("Unknown", "未知");
         List<String> names = new ArrayList<>(rules.size());
         for (Object rule : rules) {
             if (rule == null) continue;
@@ -227,7 +233,7 @@ public final class PhoneProtection {
                                     if (phone != null && containsPhoneNumber(text, phone)) {
                                         param.setResult(null);
                                         promptSendConfirm(param.thisObject, param.args.clone(),
-                                                "This message appears to contain your phone number. Send it anyway?",
+                                                tr("This message appears to contain your phone number. Send it anyway?", "这条消息似乎包含你的手机号。仍要发送吗？"),
                                                 text);
                                     }
                                 } else if (name.contains("TL_contacts_addContact")) {
@@ -235,7 +241,7 @@ public final class PhoneProtection {
                                     if (sharePhone) {
                                         param.setResult(null);
                                         promptSendConfirm(param.thisObject, param.args.clone(),
-                                                "Adding this contact will share your phone number with them. Continue?",
+                                                tr("Adding this contact will share your phone number with them. Continue?", "添加此联系人会把你的手机号分享给对方。继续吗？"),
                                                 null);
                                     }
                                 } else if (name.contains("TL_messages_sendMedia")) {
@@ -247,7 +253,7 @@ public final class PhoneProtection {
                                             if (myPhone != null && containsPhoneNumber(sharedPhone, myPhone)) {
                                                 param.setResult(null);
                                                 promptSendConfirm(param.thisObject, param.args.clone(),
-                                                        "This contact card shares your phone number. Send it anyway?",
+                                                        tr("This contact card shares your phone number. Send it anyway?", "此联系人名片会分享你的手机号。仍要发送吗？"),
                                                         null);
                                             }
                                         }
@@ -257,7 +263,7 @@ public final class PhoneProtection {
                                         || name.contains("TL_messages_sendBotRequestedPeer")) {
                                     param.setResult(null);
                                     promptSendConfirm(param.thisObject, param.args.clone(),
-                                            "This action may share your phone number. Continue?",
+                                            tr("This action may share your phone number. Continue?", "此操作可能会分享你的手机号。继续吗？"),
                                             null);
                                 }
                             }
@@ -270,9 +276,9 @@ public final class PhoneProtection {
                 Context ctx = SettingsController.currentContext();
                 if (ctx == null) return;
                 AlertDialog dialog = new AlertDialog(ctx);
-                dialog.setTitle("Phone Number Protection");
+                dialog.setTitle(tr("Phone Number Protection", "手机号保护"));
                 dialog.setMessage(msg);
-                dialog.setPositiveButton("Send", AlertDialog.click(() -> {
+                dialog.setPositiveButton(tr("Send", "发送"), AlertDialog.click(() -> {
                     if (args == null || args.length == 0 || args[0] == null) return;
                     BYPASS_REQUESTS.add(args[0]);
                     try {
@@ -286,7 +292,7 @@ public final class PhoneProtection {
                         Logger.e(t);
                     }
                 }));
-                dialog.setNegativeButton("Don't send", cancelledText != null && !cancelledText.isEmpty()
+                dialog.setNegativeButton(tr("Don't send", "不发送"), cancelledText != null && !cancelledText.isEmpty()
                         ? AlertDialog.click(() -> {
                             try {
                                 android.content.ClipboardManager cm =
@@ -294,7 +300,7 @@ public final class PhoneProtection {
                                 if (cm != null) {
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("OpenTeleVIP", cancelledText));
                                 }
-                                Toast.makeText(ctx, "Message copied — paste into the typing box to edit", Toast.LENGTH_LONG).show();
+                                Toast.makeText(ctx, tr("Message copied — paste into the typing box to edit", "消息已复制 — 粘贴到输入框即可编辑"), Toast.LENGTH_LONG).show();
                             } catch (Throwable ignored) {
                             }
                         })
@@ -333,10 +339,10 @@ public final class PhoneProtection {
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
                         AlertDialog d = new AlertDialog(activity);
-                        d.setTitle("Install App from Chat?");
+                        d.setTitle(tr("Install App from Chat?", "安装聊天中的应用？"));
                         d.setMessage(summary != null ? summary
-                                : "This file is an Android app (APK) opened from a chat. Verify you trust the sender before installing.");
-                        d.setPositiveButton("Continue to installer", AlertDialog.click(() -> {
+                                : tr("This file is an Android app (APK) opened from a chat. Verify you trust the sender before installing.", "此文件是从聊天中打开的 Android 应用（APK）。安装前请确认你信任发送者。"));
+                        d.setPositiveButton(tr("Continue to installer", "继续安装"), AlertDialog.click(() -> {
                             BYPASS_APK_INTENTS.add(intent);
                             try {
                                 activity.startActivity(intent);
@@ -363,8 +369,8 @@ public final class PhoneProtection {
                 if (pi != null) {
                     boolean xposed = pi.applicationInfo != null && pi.applicationInfo.metaData != null
                             && pi.applicationInfo.metaData.containsKey("xposedmodule");
-                    return "Package: " + pi.packageName + "\nVersion: " + pi.versionName
-                            + (xposed ? "\nNote: Declares Xposed module metadata" : "");
+                    return tr("Package: ", "包名：") + pi.packageName + tr("\nVersion: ", "\n版本：") + pi.versionName
+                            + (xposed ? tr("\nNote: Declares Xposed module metadata", "\n注意：声明了 Xposed 模块元数据") : "");
                 }
             }
         } catch (Throwable ignored) {
@@ -400,7 +406,7 @@ public final class PhoneProtection {
                     describePrivacyRule(account, PRIVACY_TYPE_P2P)
             };
             for (int i = 0; i < statuses.length; i++) {
-                if ("Unknown".equals(statuses[i])) statuses[i] = "Checking…";
+                if (tr("Unknown", "未知").equals(statuses[i])) statuses[i] = tr("Checking…", "检查中…");
             }
 
             boolean light = true;
@@ -424,9 +430,9 @@ public final class PhoneProtection {
             body.setText(buildPrivacyMessage(statuses));
 
             android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(context, theme)
-                    .setTitle("Privacy Check")
+                    .setTitle(tr("Privacy Check", "隐私检查"))
                     .setView(body)
-                    .setPositiveButton("Set all safe", (d, w) -> applySafePrivacy(context, account))
+                    .setPositiveButton(tr("Set all safe", "全部设为安全"), (d, w) -> applySafePrivacy(context, account))
                     .setNegativeButton(Translator.get(Keys.Cancel), null)
                     .create();
             dialog.setOnShowListener(d -> stylePlatformDialog(dialog));
@@ -447,15 +453,19 @@ public final class PhoneProtection {
             });
         } catch (Throwable t) {
             Logger.e(t);
-            Toast.makeText(context, "Could not inspect privacy rules on this client", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, tr("Could not inspect privacy rules on this client", "无法在此客户端检查隐私规则"), Toast.LENGTH_SHORT).show();
         }
     }
 
     private static String buildPrivacyMessage(String[] statuses) {
-        return "• Phone number visible to: " + statuses[0]
-                + "\n• Find me by phone number: " + statuses[1]
-                + "\n• Call peer-to-peer (IP): " + statuses[2]
-                + "\n\nRecommended safe settings: Nobody / My contacts / Nobody.";
+        return tr("• Phone number visible to: " + statuses[0]
+                        + "\n• Find me by phone number: " + statuses[1]
+                        + "\n• Call peer-to-peer (IP): " + statuses[2]
+                        + "\n\nRecommended safe settings: Nobody / My contacts / Nobody.",
+                "• 手机号可见对象：" + statuses[0]
+                        + "\n• 通过手机号找到我：" + statuses[1]
+                        + "\n• 端到端直连通话 (P2P)：" + statuses[2]
+                        + "\n\n建议的安全设置：没有人 / 我的联系人 / 没有人。");
     }
 
     private static void stylePlatformDialog(android.app.AlertDialog dialog) {
@@ -504,7 +514,7 @@ public final class PhoneProtection {
             Class<?> keyCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$" + inputKeySimpleName, Utils.classLoader);
             if (reqCls == null || keyCls == null) {
                 String fallback = describePrivacyRule(account, type);
-                AndroidUtilities.runOnUIThread(() -> onResult.accept("Unknown".equals(fallback) ? "Unavailable" : fallback));
+                AndroidUtilities.runOnUIThread(() -> onResult.accept(tr("Unknown", "未知").equals(fallback) ? tr("Unavailable", "不可用") : fallback));
                 return;
             }
             Object req = reqCls.getDeclaredConstructor().newInstance();
@@ -523,7 +533,7 @@ public final class PhoneProtection {
                     }
                 } else {
                     resultText = describePrivacyRule(account, type);
-                    if ("Unknown".equals(resultText)) resultText = "Unavailable";
+                    if (tr("Unknown", "未知").equals(resultText)) resultText = tr("Unavailable", "不可用");
                 }
                 final String finalText = resultText;
                 AndroidUtilities.runOnUIThread(() -> onResult.accept(finalText));
@@ -531,7 +541,7 @@ public final class PhoneProtection {
         } catch (Throwable t) {
             Logger.e(t);
             String fallback = describePrivacyRule(account, type);
-            AndroidUtilities.runOnUIThread(() -> onResult.accept("Unknown".equals(fallback) ? "Unavailable" : fallback));
+            AndroidUtilities.runOnUIThread(() -> onResult.accept(tr("Unknown", "未知").equals(fallback) ? tr("Unavailable", "不可用") : fallback));
         }
     }
 
@@ -570,13 +580,13 @@ public final class PhoneProtection {
             int account = UserConfig.getSelectedAccount();
             String phone = describePrivacyRule(account, PRIVACY_TYPE_PHONE);
             String find = describePrivacyRule(account, PRIVACY_TYPE_ADDED_BY_PHONE);
-            if ("Unknown".equals(phone) || "Unknown".equals(find)) {
+            if (tr("Unknown", "未知").equals(phone) || tr("Unknown", "未知").equals(find)) {
                 fetchPrivacyRuleLive(account, PRIVACY_TYPE_PHONE, KEY_PHONE, p -> {
-                    if (p != null && p.startsWith("Everyone")) {
+                    if (p != null && p.startsWith(tr("Everyone", "所有人"))) {
                         notifyExposure(p, null);
                     } else {
                         fetchPrivacyRuleLive(account, PRIVACY_TYPE_ADDED_BY_PHONE, KEY_ADDED_BY_PHONE, f -> {
-                            if (f != null && f.startsWith("Everyone")) {
+                            if (f != null && f.startsWith(tr("Everyone", "所有人"))) {
                                 notifyExposure(p, f);
                             }
                         });
@@ -584,7 +594,7 @@ public final class PhoneProtection {
                 });
                 return;
             }
-            if (phone.startsWith("Everyone") || find.startsWith("Everyone")) {
+            if (phone.startsWith(tr("Everyone", "所有人")) || find.startsWith(tr("Everyone", "所有人"))) {
                 notifyExposure(phone, find);
             }
         } catch (Throwable ignored) {
@@ -596,7 +606,7 @@ public final class PhoneProtection {
         if (ctx != null) {
             String detail = find == null ? phone : (phone + " / " + find);
             Toast.makeText(ctx,
-                    "OpenTeleVIP Privacy: Your phone number may be exposed (" + detail + ")",
+                    tr("OpenTeleVIP Privacy: Your phone number may be exposed (", "OpenTeleVIP 隐私提醒：你的手机号可能已暴露（") + detail + tr(")", "）"),
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -605,16 +615,16 @@ public final class PhoneProtection {
         try {
             Class<?> cc = XReflect.findClassIfExists(
                     AutomationResolver.resolve("org.telegram.messenger.ContactsController"), Utils.classLoader);
-            if (cc == null) return "Unknown";
+            if (cc == null) return tr("Unknown", "未知");
             String getInst = AutomationResolver.resolve("ContactsController", "getInstance", AutomationResolver.ResolverType.Method);
             Object instance = XReflect.callStaticMethod(cc, getInst, account);
             String getName = AutomationResolver.resolve("ContactsController", "getPrivacyRules", AutomationResolver.ResolverType.Method);
             Method getRules = XReflect.findMethodExactIfExists(cc, getName, int.class);
-            if (getRules == null) return "Unknown";
+            if (getRules == null) return tr("Unknown", "未知");
             ArrayList<?> rules = (ArrayList<?>) getRules.invoke(instance, type);
             return formatPrivacyRules(rules);
         } catch (Throwable ignored) {
-            return "Unknown";
+            return tr("Unknown", "未知");
         }
     }
 

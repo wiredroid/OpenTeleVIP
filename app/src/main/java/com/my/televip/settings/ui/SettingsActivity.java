@@ -3,6 +3,7 @@ package com.my.televip.settings.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -75,6 +76,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * OpenTeleVIP 4-tab collapsible settings UI (Privacy, Chats, Appearance, Tools) with live
@@ -88,6 +91,8 @@ public class SettingsActivity {
     private static int activeTab = 0; // 0=Privacy, 1=Chats, 2=Appearance, 3=Tools
     private static String searchQuery = "";
     private static final Map<String, Boolean> EXPANDED = new HashMap<>();
+    /** Same pref key as AdBlock.PREF_MESSAGE_BLOCKS (message blocks written by the long-press action). */
+    private static final String MESSAGE_BLOCKS_PREF = "AdFilterMessageBlocks";
 
     private final Context context;
     private ThemeEngine.Palette palette;
@@ -225,7 +230,7 @@ public class SettingsActivity {
 
         TextView backBtn = makeText("←", 22, palette.textPrimary, true);
         backBtn.setPadding(dp(12), dp(6), dp(14), dp(6));
-        backBtn.setContentDescription("Back");
+        backBtn.setContentDescription(zh("Back"));
         LiquidGlassLens.attachSpring(backBtn);
         backBtn.setOnClickListener(v -> controller.hide());
         header.addView(backBtn);
@@ -236,7 +241,7 @@ public class SettingsActivity {
 
         TextView themeBtn = makeText(palette.dark ? "☀" : "☾", 18, palette.primary, true);
         themeBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
-        themeBtn.setContentDescription("Toggle theme");
+        themeBtn.setContentDescription(zh("Toggle theme"));
         LiquidGlassLens.attachSpring(themeBtn);
         themeBtn.setOnClickListener(v -> {
             int next = palette.dark ? ThemeEngine.MODE_LIGHT : ThemeEngine.MODE_DARK;
@@ -337,7 +342,7 @@ public class SettingsActivity {
             tv.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP);
             tv.setPadding(dp(4), dp(8), dp(4), dp(8));
             tv.setSelected(selected);
-            tv.setContentDescription(labels[i] + (selected ? ", selected" : ""));
+            tv.setContentDescription(zh(labels[i] + (selected ? ", selected" : "")));
             if (selected) {
                 tv.setBackground(roundBox(palette.primary, Color.TRANSPARENT, dp(18)));
             }
@@ -365,10 +370,10 @@ public class SettingsActivity {
             List<ActionItem> visibleActions = new ArrayList<>();
             if (filtering) {
                 for (ToggleItem t : g.toggles) {
-                    if (matches(q, t.title, t.englishTitle, t.subtitle)) visibleToggles.add(t);
+                    if (matches(q, zh(t.title), t.title, t.englishTitle, zh(t.subtitle), t.subtitle)) visibleToggles.add(t);
                 }
                 for (ActionItem a : g.actions) {
-                    if (matches(q, a.title, a.englishTitle, a.subtitle)) visibleActions.add(a);
+                    if (matches(q, zh(a.title), a.title, a.englishTitle, zh(a.subtitle), a.subtitle)) visibleActions.add(a);
                 }
                 if (visibleToggles.isEmpty() && visibleActions.isEmpty()) continue;
             } else {
@@ -452,7 +457,7 @@ public class SettingsActivity {
         LinearLayout textCol = new LinearLayout(context);
         textCol.setOrientation(LinearLayout.VERTICAL);
         textCol.addView(makeText(clean(item.title), 14.5f, palette.textPrimary, false));
-        String sub = item.subtitle;
+        String sub = zh(item.subtitle);
         if (item.restartRequired) sub = (sub == null || sub.isEmpty() ? "" : sub + " · ") + Translator.get(Keys.RestartRequired);
         if (sub != null && !sub.isEmpty()) {
             TextView st = makeText(clean(sub), 12f, palette.textSecondary, false);
@@ -575,13 +580,20 @@ public class SettingsActivity {
                 .addToggle(Translator.get(Keys.BlockAds), "Block ads", "Master switch for sponsored posts, search ads & promo channel", Keys.BlockAds, true, false, AdBlock::reloadRules)
                 .addToggle("Built-in 11-Language Ad List", "Builtin ad list", "Blocks spam & phishing across 11 languages (" + AdBlock.engine().ruleCount() + " active rules)", AdBlock.PREF_USE_BUILTIN, true, false, AdBlock::reloadRules)
                 .addToggle("Enable Remote Ad List", "Remote ad list", "Optional user-configured remote rule list URL", AdBlock.PREF_USE_REMOTE, false, false, AdBlock::reloadRules)
-                .addAction("Edit Custom Ad Rules", "Custom keywords links", "Add your own keywords, @handles or t.me/ links", () -> showCustomRulesDialog())
+                .addAction("Edit Custom Ad Rules", "Custom keywords links", "Keywords, @handles, t.me/ links or =exact message text (also long-press a message)", () -> showCustomRulesDialog())
+                .addAction("Blocked From Messages", "Long-press blocked messages", messageBlockRuleCount() + " rules · tap to unblock & restore", () -> showMessageBlockRulesDialog())
                 .addAction("Set Remote Ad List URL", "Remote ad list url", "Cached: " + AdListUpdater.cachedCount() + " rules" + lastAdTime, () -> showRemoteUrlDialog())
-                .addAction("Refresh Live Ad List Now", "Refresh live ad list", "Fetch latest rules using Telegram proxy if enabled", () ->
-                        AdListUpdater.refreshAsync(true, () -> AndroidUtilities.runOnUIThread(() -> {
-                            Toast.makeText(context, "Live list: " + AdListUpdater.cachedCount() + " rules", Toast.LENGTH_SHORT).show();
-                            renderCards(controller);
-                        })));
+                .addAction("Refresh Live Ad List Now", "Refresh live ad list", "Fetch latest rules using Telegram proxy if enabled", () -> {
+                    String remoteUrl = ConfigPreferences.getString(AdListUpdater.PREF_REMOTE_URL);
+                    if (remoteUrl == null || remoteUrl.trim().isEmpty()) {
+                        toast("Set the remote rule list URL first", Toast.LENGTH_SHORT);
+                        return;
+                    }
+                    AdListUpdater.refreshAsync(true, () -> AndroidUtilities.runOnUIThread(() -> {
+                        toast("Live list: " + AdListUpdater.cachedCount() + " rules", Toast.LENGTH_SHORT);
+                        renderCards(controller);
+                    }));
+                });
         list.add(ads);
 
         // TAB 1: CHATS
@@ -600,7 +612,7 @@ public class SettingsActivity {
                                 .setMessage("Delete all saved deleted messages, edit history, and local read positions? This cannot be undone.")
                                 .setPositiveButton("Clear", (d, w) -> {
                                     ClearSavedData.run();
-                                    Toast.makeText(context, Translator.get(Keys.SavedDataCleared), Toast.LENGTH_SHORT).show();
+                                    toast(Translator.get(Keys.SavedDataCleared), Toast.LENGTH_SHORT);
                                 })
                                 .setNegativeButton(Translator.get(Keys.Cancel), null)
                                 .show());
@@ -707,11 +719,458 @@ public class SettingsActivity {
         return list;
     }
 
-    private AlertDialog.Builder dialogBuilder() {
+    private LocalizedDialogBuilder dialogBuilder() {
         int theme = palette != null && palette.dark
                 ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
-        return new AlertDialog.Builder(context, theme);
+        return new LocalizedDialogBuilder(new AlertDialog.Builder(context, theme));
+    }
+
+    private void toast(CharSequence message, int duration) {
+        android.widget.Toast.makeText(context, zh(message == null ? null : message.toString()), duration).show();
+    }
+
+    /** Inline English labels in this settings UI are translated when the active language is Chinese. */
+    private static boolean isChineseUi() {
+        String lang = Translator.getLanguage();
+        return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("zh");
+    }
+
+    private static String[] zhAll(CharSequence[] items) {
+        if (items == null) return null;
+        String[] out = new String[items.length];
+        for (int i = 0; i < items.length; i++) out[i] = zh(items[i] == null ? null : items[i].toString());
+        return out;
+    }
+
+    private static final Map<String, String> ZH = new HashMap<>();
+    static {
+        // Group titles
+        ZH.put("Phone Number Protection", "手机号保护");
+        ZH.put("Ads & Scam Blocking", "广告与诈骗拦截");
+        ZH.put("Deleted Messages & Backups", "已删除消息与备份");
+        ZH.put("Media & Stories", "媒体与动态");
+        ZH.put("Settings Look", "设置外观");
+        ZH.put("Interface & Profiles", "界面与个人资料");
+        ZH.put("Local Telegram Premium", "本地 Telegram Premium");
+        ZH.put("Extras, Updates & Support", "扩展、更新与支持");
+
+        // Ghost mode
+        ZH.put("Hide seen private chats", "隐藏私聊已读回执");
+        ZH.put("Block read receipts in private & secret chats", "在私聊和秘密聊天中不发送已读回执");
+        ZH.put("Hide seen channels groups", "隐藏频道和群组已读回执");
+        ZH.put("Block read receipts in channels & groups", "在频道和群组中不发送已读回执");
+        ZH.put("Mark read after send", "回复后仍标记已读");
+        ZH.put("Send read receipt when you reply or react", "回复或点按表情回应时发送已读回执");
+        ZH.put("Hide typing", "隐藏“正在输入”");
+        ZH.put("Others won't see typing indicator", "他人不会看到你的“正在输入”状态");
+        ZH.put("Hide story views", "隐藏动态浏览记录");
+        ZH.put("Watch stories anonymously", "匿名浏览动态");
+        ZH.put("Hide online", "隐藏“在线”状态");
+        ZH.put("Appear online much less often", "大幅减少显示在线的时间");
+        ZH.put("Show my last seen", "显示我的最后上线时间");
+        ZH.put("Keep real last seen label on your profile", "在个人资料中显示真实最后上线时间");
+        ZH.put("私人聊天", "隐藏私聊已读回执");
+        ZH.put("频道和群组", "隐藏频道和群组已读回执");
+
+        // Phone protection
+        ZH.put("Hide phone number", "隐藏手机号");
+        ZH.put("Mask your phone number across the app", "在应用内隐藏你的手机号");
+        ZH.put("Ask before sharing number", "分享手机号前询问");
+        ZH.put("Confirm before sending or sharing your phone number", "发送或分享手机号前先确认");
+        ZH.put("Warn before installing APKs", "安装聊天中的 APK 前警告");
+        ZH.put("Show package info before installing chat APKs", "安装聊天中 APK 前显示安装包信息");
+        ZH.put("Check Exposure on Startup", "启动时检查隐私暴露");
+        ZH.put("Privacy check on start", "启动时隐私检查");
+        ZH.put("Alerts if phone visibility or find-by-number is Everyone", "手机号可见性或“通过号码找到我”为所有人时提醒");
+        ZH.put("Privacy check", "隐私检查");
+        ZH.put("Inspect phone visibility, find-by-number & call P2P", "检查手机号可见性、通过号码找到我及通话 P2P 设置");
+        ZH.put("About Hide Online", "关于隐藏在线");
+        ZH.put("Offline visibility info", "离线可见性说明");
+        ZH.put("Tap to read how Hide Online works", "点按查看“隐藏在线”的工作原理");
+
+        // Ads
+        ZH.put("Block ads", "屏蔽广告");
+        ZH.put("Master switch for sponsored posts, search ads & promo channel", "屏蔽赞助消息、搜索广告及推广频道的总开关");
+        ZH.put("Built-in 11-Language Ad List", "内置 11 语言广告规则");
+        ZH.put("Builtin ad list", "内置广告列表");
+        ZH.put("Enable Remote Ad List", "启用远程广告规则");
+        ZH.put("Remote ad list", "远程广告列表");
+        ZH.put("Optional user-configured remote rule list URL", "可选：自定义远程规则列表地址");
+        ZH.put("Edit Custom Ad Rules", "编辑自定义屏蔽规则");
+        ZH.put("Custom keywords links", "自定义关键词/链接");
+        ZH.put("Keywords, @handles, t.me/ links or =exact message text (also long-press a message)", "关键词、@用户名、t.me/ 链接或 =精确消息文本（也可长按消息屏蔽）");
+        ZH.put("Blocked From Messages", "通过消息屏蔽的记录");
+        ZH.put("Long-press blocked messages", "长按屏蔽的消息");
+        ZH.put("Set Remote Ad List URL", "设置远程规则地址");
+        ZH.put("Remote ad list url", "远程规则地址");
+        ZH.put("Refresh Live Ad List Now", "立即刷新在线规则");
+        ZH.put("Refresh live ad list", "刷新在线广告列表");
+        ZH.put("Fetch latest rules using Telegram proxy if enabled", "启用代理时通过 Telegram 代理获取最新规则");
+        ZH.put("Remote Ad List URL", "远程广告规则地址");
+        ZH.put("Save & Refresh", "保存并刷新");
+        ZH.put("Remote ad list cleared", "远程规则已清空");
+        ZH.put("Remote ad list URL must start with https://", "远程规则地址必须以 https:// 开头");
+        ZH.put("Set the remote rule list URL first", "请先设置远程规则地址");
+        ZH.put("Custom Ad & Scam Rules", "自定义广告与诈骗规则");
+        ZH.put("One rule per line: keyword, @handle, t.me/link or =exact text (# comments)", "每行一条规则：关键词、@用户名、t.me/ 链接或 =精确文本（# 为注释）");
+        ZH.put("No messages blocked by long-press", "没有通过长按屏蔽的消息");
+        ZH.put("Rule removed — blocked messages restored", "已删除规则 — 被屏蔽消息已恢复");
+
+        // Deleted messages & backups
+        ZH.put("Show deleted messages", "显示已删除的消息");
+        ZH.put("Keep deleted messages in chats & persistent archive", "在聊天中保留已删除消息并持久归档");
+        ZH.put("Storage Limit", "存储上限");
+        ZH.put("Deleted messages storage limit", "已删除消息存储上限");
+        ZH.put("Deleted Messages Storage Limit", "已删除消息存储上限");
+        ZH.put("Export deleted messages", "导出已删除消息");
+        ZH.put("Save kept deleted messages to JSON", "将保留的已删除消息导出为 JSON");
+        ZH.put("Import deleted messages", "导入已删除消息");
+        ZH.put("Restore from JSON or encrypted .otvbak (Merge or Overwrite)", "从 JSON 或加密 .otvbak 恢复（可合并或覆盖）");
+        ZH.put("Export encrypted backup", "导出加密备份");
+        ZH.put("AES-256-GCM passphrase-protected .otvbak via SAF", "通过 SAF 导出 AES-256-GCM 密码保护的 .otvbak");
+        ZH.put("Export all chats zip", "导出全部聊天 ZIP");
+        ZH.put("Export local chats of all accounts to HTML + JSON ZIP", "将所有账号的本地聊天导出为 HTML + JSON ZIP");
+        ZH.put("Export settings", "导出设置");
+        ZH.put("Save all OpenTeleVIP preferences to JSON", "将所有 OpenTeleVIP 偏好设置保存为 JSON");
+        ZH.put("Import settings", "导入设置");
+        ZH.put("Restore preferences from JSON", "从 JSON 恢复偏好设置");
+        ZH.put("Clear saved data", "清除已保存的数据");
+        ZH.put("Delete edit history, deleted archive, local read positions & flagged rows", "删除编辑历史、已删除消息归档、本地已读位置及标记记录");
+        ZH.put("Delete all saved deleted messages, edit history, and local read positions? This cannot be undone.", "删除所有已保存的已删除消息、编辑历史和本地已读位置？此操作无法撤销。");
+        ZH.put("Clear", "清除");
+        ZH.put("Exporting backup…", "正在导出备份…");
+        ZH.put("Backup exported", "备份已导出");
+        ZH.put("Exporting chats in background…", "正在后台导出聊天…");
+        ZH.put("Chat export complete!", "聊天导出完成！");
+        ZH.put("Set Backup Passphrase", "设置备份密码");
+        ZH.put("Enter Backup Passphrase", "输入备份密码");
+        ZH.put("Passphrase", "密码");
+        ZH.put("Passphrase cannot be empty", "密码不能为空");
+        ZH.put("This file is not a valid backup", "此文件不是有效的备份");
+        ZH.put("Import Mode", "导入模式");
+        ZH.put("Merge", "合并");
+        ZH.put("Overwrite", "覆盖");
+        ZH.put("Could not open backup (wrong passphrase or invalid file)", "无法打开备份（密码错误或文件无效）");
+        ZH.put("Settings exported", "设置已导出");
+        ZH.put("Export failed", "导出失败");
+        ZH.put("Invalid settings file", "设置文件无效");
+        ZH.put("Later", "稍后");
+        ZH.put("Cannot open destination file", "无法打开目标文件");
+        ZH.put("Cannot read selected file", "无法读取所选文件");
+
+        // Messages
+        ZH.put("Show message ID", "显示消息 ID");
+        ZH.put("Display message ID on bubbles", "在消息气泡上显示消息 ID");
+        ZH.put("Show seconds", "显示秒数");
+        ZH.put("Append :ss to message timestamps", "在消息时间后附加 :ss 秒数");
+        ZH.put("Show read time", "显示已读时间");
+        ZH.put("Exact read time in private chats (within 7 days)", "显示私聊消息的精确已读时间（7 天内）");
+        ZH.put("Message details", "消息详情");
+        ZH.put("Show detailed metadata option in message menu", "在消息菜单中显示详细元数据选项");
+        ZH.put("Save edits history", "保存编辑历史");
+        ZH.put("Keep previous versions of edited messages", "保留已编辑消息的历史版本");
+        ZH.put("Open Play-blocked groups", "打开 Play 屏蔽群组");
+        ZH.put("Bypass Google Play-only restriction notices", "绕过仅限 Google Play 版本的限制提示");
+        ZH.put("Hide language suggestion alert", "隐藏语言建议提示");
+        ZH.put("Hide 'Choose your language' prompt on account switch", "切换账号时隐藏“选择你的语言”提示");
+
+        // Media & stories
+        ZH.put("Prevent deletion secret media", "防止阅后即焚媒体被删除");
+        ZH.put("Keep view-once media after opening", "打开阅后即焚媒体后仍保留");
+        ZH.put("Enable secret media save", "允许保存阅后即焚媒体");
+        ZH.put("Save self-destructing photos & videos", "保存阅后即焚的照片和视频");
+        ZH.put("Removes content saving", "移除内容保护限制");
+        ZH.put("Copy, save & screenshot in restricted chats", "在受限聊天中可复制、保存和截图");
+        ZH.put("Say where copy came from", "复制时保留来源说明");
+        ZH.put("Append source chat when copying restricted messages", "复制受限消息时附加来源聊天");
+        ZH.put("Enable saving stories", "允许保存动态");
+        ZH.put("Allow saving & screenshots of protected stories", "允许保存和截图受保护的动态");
+        ZH.put("Disable stories", "禁用动态");
+        ZH.put("Hide stories bar (also disables posting stories)", "隐藏动态栏（同时禁止发布动态）");
+        ZH.put("Enable voice message saving", "允许保存语音消息");
+        ZH.put("Adds 'Save to Music' without breaking waveforms", "添加“保存到音乐”且不破坏语音波形");
+        ZH.put("File sizes in albums", "相册显示文件大小");
+        ZH.put("Show real sizes on album photos & videos", "在相册照片和视频上显示实际大小");
+        ZH.put("Download speed boost", "下载加速");
+        ZH.put("Parallel chunk boost (auto-backs off on rate limit)", "并行分块加速（限流时自动回退）");
+
+        // Appearance
+        ZH.put("Liquid glass", "液态玻璃");
+        ZH.put("Translucent glass look in Telegram & settings", "在 Telegram 和设置中使用半透明玻璃外观");
+        ZH.put("Glass message bubbles", "玻璃消息气泡");
+        ZH.put("Translucent bubbles over chat wallpaper", "在聊天壁纸上显示半透明气泡");
+        ZH.put("Sharp wallpaper in glass", "玻璃清晰壁纸");
+        ZH.put("Clear wallpaper refraction instead of flat blur", "使用清晰的壁纸折射效果而非平面模糊");
+        ZH.put("Use glass on low end", "低端设备启用玻璃");
+        ZH.put("Enable glass on phones rated low performance", "在低性能设备上强制启用玻璃效果");
+        ZH.put("Preload Profile Tab", "预加载个人资料页");
+        ZH.put("Preload profile tab", "预加载个人资料标签");
+        ZH.put("Warm up Profile tab while idle", "空闲时预先加载个人资料标签");
+        ZH.put("Springy Glass Buttons", "弹性玻璃按钮");
+        ZH.put("Springy glass buttons", "弹性玻璃按钮");
+        ZH.put("Tactile spring animation on header buttons", "标题栏按钮使用弹性触感动画");
+        ZH.put("Hide emojis in menus", "隐藏菜单表情符号");
+        ZH.put("Plain text menus without decorative emojis", "显示不含装饰表情的纯文本菜单");
+        ZH.put("Glass Look (Clear → Frosted)", "玻璃通透度（通透 → 磨砂）");
+        ZH.put("Glass look slider", "玻璃通透度滑块");
+        ZH.put("Tab Bar Size", "底部标签栏大小");
+        ZH.put("Tab bar size compact standard large", "标签栏大小");
+        ZH.put("Theme Mode", "主题模式");
+        ZH.put("Theme mode amoled dark light", "主题模式");
+        ZH.put("Accent Colour", "强调色");
+        ZH.put("Accent color swatch hex", "强调色");
+        ZH.put("Colour Style", "配色风格");
+        ZH.put("Color style tonal vibrant monochrome", "配色风格");
+        ZH.put("Hide pinned messages", "隐藏置顶消息");
+        ZH.put("Hide pinned bar at top of chats", "隐藏聊天顶部的置顶消息栏");
+        ZH.put("Disable channel swipe back", "禁止频道滑动返回");
+        ZH.put("Disable swipe-back inside channels", "在频道内禁止滑动返回");
+        ZH.put("Disable profile swipe back", "禁止个人资料页滑动返回");
+        ZH.put("Disable swipe-back on profiles", "在个人资料页禁止滑动返回");
+        ZH.put("Disable pull up next channel", "禁止上拉切换下一频道");
+        ZH.put("Stop jumping to next channel at bottom", "滑到底部时不再切换到下一频道");
+        ZH.put("Always show downloads", "始终显示下载按钮");
+        ZH.put("Keep Downloads shortcut visible", "保持下载快捷方式可见");
+        ZH.put("Always show proxy button", "始终显示代理按钮");
+        ZH.put("Keep Proxy shortcut visible", "保持代理快捷方式可见");
+        ZH.put("Disable number rounding", "禁用数字四舍五入");
+        ZH.put("Show User ID (My Profile)", "显示用户 ID（我的资料）");
+        ZH.put("Show user id self", "我的资料显示 ID");
+        ZH.put("Display ID under your name", "在你的名字下方显示 ID");
+        ZH.put("Show User ID (Other Profiles)", "显示用户 ID（他人资料）");
+        ZH.put("Show user id other", "他人资料显示 ID");
+        ZH.put("Display ID on others' profiles", "在他人资料页显示 ID");
+        ZH.put("Creation Date (Profile Menu)", "创建日期（资料菜单）");
+        ZH.put("Account creation date menu", "资料菜单显示创建日期");
+        ZH.put("Show approximate creation date in profile menu", "在资料菜单中显示大致创建日期");
+        ZH.put("Creation Date (Under Name)", "创建日期（名字下方）");
+        ZH.put("Account creation date profile", "名字下方显示创建日期");
+        ZH.put("Show creation year under profile name", "在资料名字下方显示创建年份");
+        ZH.put("Calendar hijri persian gregorian", "日历");
+        ZH.put("Gregorian / Hijri / Persian", "公历 / 伊斯兰历 / 波斯历");
+        ZH.put("My Colours & Emoji", "我的颜色与表情");
+        ZH.put("My colours emoji local appearance", "我的颜色与表情");
+        ZH.put("Local accent color ID & profile emoji", "本地强调色 ID 与个人资料表情");
+        ZH.put("Hide bottom bar tabs", "隐藏底部标签栏");
+        ZH.put("Hide selected tabs (keeps at least one)", "选择要隐藏的标签（至少保留一个）");
+        ZH.put("At least one tab must remain visible", "至少需要保留一个可见标签");
+
+        // Themes / pickers
+        ZH.put("Follow Telegram", "跟随 Telegram");
+        ZH.put("System", "跟随系统");
+        ZH.put("Light", "浅色");
+        ZH.put("Dark", "深色");
+        ZH.put("Black (AMOLED)", "纯黑 (AMOLED)");
+        ZH.put("Wallpaper (Material You)", "壁纸取色 (Material You)");
+        ZH.put("Cyan", "青色");
+        ZH.put("Indigo", "靛蓝");
+        ZH.put("Violet", "紫罗兰");
+        ZH.put("Pink", "粉色");
+        ZH.put("Red", "红色");
+        ZH.put("Orange", "橙色");
+        ZH.put("Amber", "琥珀色");
+        ZH.put("Yellow", "黄色");
+        ZH.put("Lime", "黄绿");
+        ZH.put("Green", "绿色");
+        ZH.put("Emerald", "翠绿");
+        ZH.put("Teal", "蓝绿");
+        ZH.put("Sky", "天蓝");
+        ZH.put("Blue", "蓝色");
+        ZH.put("Slate", "石板灰");
+        ZH.put("Custom Color (HSB / Hex)…", "自定义颜色 (HSB / Hex)…");
+        ZH.put("Custom Accent Color", "自定义强调色");
+        ZH.put("Invalid hex color", "颜色代码无效");
+        ZH.put("Glass Look", "玻璃通透度");
+        ZH.put("Compact", "紧凑");
+        ZH.put("Standard", "标准");
+        ZH.put("Large", "大");
+        ZH.put("Unlimited", "不限");
+        ZH.put("Name color ID (-1 = default, 0-20)", "名字颜色 ID（-1 = 默认，0-20）");
+        ZH.put("Local profile emoji (optional)", "本地资料表情（可选）");
+        ZH.put("Saved local appearance", "已保存本地外观");
+        ZH.put("Same as Telegram", "跟随 Telegram");
+        ZH.put("Every start", "每次启动");
+        ZH.put("Every hour", "每小时");
+        ZH.put("Every 12 hours", "每 12 小时");
+        ZH.put("Once a day", "每天一次");
+        ZH.put("Once a week", "每周一次");
+        ZH.put("Manual only", "仅手动");
+        ZH.put("Tonal spot", "色调");
+        ZH.put("Neutral", "中性");
+        ZH.put("Vibrant", "鲜艳");
+        ZH.put("Expressive", "表现力");
+        ZH.put("Rainbow", "彩虹");
+        ZH.put("Fruit salad", "缤纷");
+        ZH.put("Monochrome", "单色");
+        ZH.put("Fidelity", "保真");
+        ZH.put("Content", "内容色");
+        ZH.put("Chats", "聊天");
+        ZH.put("News", "动态");
+        ZH.put("Contacts", "联系人");
+        ZH.put("Settings", "设置");
+        ZH.put("Calls", "通话");
+        ZH.put("Profile", "个人资料");
+
+        // Premium / tools
+        ZH.put("Enable local premium", "启用本地 Premium");
+        ZH.put("Device-local Premium UI & limits", "仅本设备生效的 Premium 界面与限制");
+        ZH.put("More Than 5 Pinned Chats", "置顶超过 5 个聊天");
+        ZH.put("Unlimited pinned chats", "不限置顶聊天数量");
+        ZH.put("Keep extra pins locally per account", "按账号在本地保留额外置顶");
+        ZH.put("Translate Bar in Chats", "聊天翻译栏");
+        ZH.put("Translate bar", "聊天翻译栏");
+        ZH.put("Show chat translation bar (OFF leaves client default)", "显示聊天翻译栏（关闭则沿用客户端默认）");
+        ZH.put("Translate in Message Menu", "消息菜单翻译");
+        ZH.put("Translate menu", "消息菜单翻译");
+        ZH.put("Show Translate in message context menu", "在消息菜单中显示“翻译”");
+        ZH.put("Auto-Translate Chats", "自动翻译聊天");
+        ZH.put("Auto translate", "自动翻译");
+        ZH.put("Automatically translate foreign chats", "自动翻译外语聊天");
+        ZH.put("Auto-Translate Language", "自动翻译目标语言");
+        ZH.put("Auto translate target language", "自动翻译目标语言");
+        ZH.put("Hide TL error", "隐藏 TL 错误");
+        ZH.put("Suppress client TL error pop-ups", "屏蔽客户端 TL 错误弹窗");
+        ZH.put("Suspend Client Updates", "暂停客户端更新");
+        ZH.put("Hide update app", "隐藏应用更新");
+        ZH.put("Suppress update prompts until compat.json clears", "在 compat.json 放行前屏蔽更新提示");
+        ZH.put("Language picker", "语言");
+        ZH.put("22 languages (Asia, Europe, Americas)", "支持 22 种语言（亚洲、欧洲、美洲）");
+        ZH.put("Update Check Frequency", "检查更新频率");
+        ZH.put("Update frequency", "更新频率");
+        ZH.put("Check for updates", "检查更新");
+        ZH.put("Send logs", "发送日志");
+        ZH.put("About OpenTeleVIP", "关于 OpenTeleVIP");
+        ZH.put("About credits gpl license", "关于与开源许可");
+        ZH.put("GPL-3.0 open-source · zero telemetry · zero paywalls", "GPL-3.0 开源 · 零遥测 · 零付费墙");
+        ZH.put("Restart app", "重新启动应用");
+        ZH.put("Applies changes marked Restart required", "应用标记为“需要重启”的更改");
+        ZH.put("Restart required", "需要重启");
+        ZH.put("Back", "返回");
+        ZH.put(", selected", "，已选中");
+        ZH.put("Toggle theme", "切换主题");
+        ZH.put("No matching settings", "没有匹配的设置");
+        ZH.put("Open-source GPL-3.0 Xposed / Vector / LSPatch module for Telegram and its forks.\n\n"
+                + "• Zero telemetry, zero ads, zero paywalls\n"
+                + "• AES-256-GCM encrypted backups via SAF\n"
+                + "• Credits: mustafa1dev/TeleVip-LSPosed, Re: TeleVIP v1.4 (GPL-3.0), TG-Liquid-Glass, AndroidLiquidGlass (Apache 2.0), TeleSpeed",
+                "面向 Telegram 及其衍生客户端的开源 GPL-3.0 Xposed / Vector / LSPatch 模块。\n\n"
+                + "• 零遥测、零广告、零付费墙\n"
+                + "• 通过 SAF 导出 AES-256-GCM 加密备份\n"
+                + "• 致谢：mustafa1dev/TeleVip-LSPosed、Re: TeleVIP v1.4（GPL-3.0）、TG-Liquid-Glass、AndroidLiquidGlass（Apache 2.0）、TeleSpeed");
+    }
+
+    private static String zh(String s) {
+        if (s == null || s.isEmpty() || !isChineseUi()) return s;
+        String exact = ZH.get(s);
+        if (exact != null) return exact;
+        Matcher m;
+        if ((m = Pattern.compile("^OpenTeleVIP v(.+) installed \\(running v(.+)\\) · Tap to restart & load update$").matcher(s)).matches())
+            return "OpenTeleVIP v" + m.group(1) + " 已安装（当前运行 v" + m.group(2) + "）· 点按重启并加载更新";
+        if ((m = Pattern.compile("^OpenTeleVIP v(.+) · GPL-3\\.0 Open Source$").matcher(s)).matches())
+            return "OpenTeleVIP v" + m.group(1) + " · GPL-3.0 开源";
+        if ((m = Pattern.compile("^Supported Clients \\((.*)\\)$").matcher(s)).matches())
+            return "支持的客户端（" + m.group(1) + "）";
+        if ((m = Pattern.compile("^(\\d+) rules · tap to unblock & restore$").matcher(s)).matches())
+            return m.group(1) + " 条规则 · 点按解除屏蔽并恢复";
+        if ((m = Pattern.compile("^Blocks spam & phishing across 11 languages \\((\\d+) active rules\\)$").matcher(s)).matches())
+            return "屏蔽 11 种语言的垃圾信息与钓鱼内容（" + m.group(1) + " 条生效规则）";
+        if ((m = Pattern.compile("^Cached: (\\d+) rules(.*)$").matcher(s)).matches())
+            return "已缓存：" + m.group(1) + " 条规则" + m.group(2);
+        if ((m = Pattern.compile("^Live list: (\\d+) rules$").matcher(s)).matches())
+            return "在线列表：" + m.group(1) + " 条规则";
+        if ((m = Pattern.compile("^Current: (.*)$").matcher(s)).matches())
+            return "当前：" + zh(m.group(1));
+        if ((m = Pattern.compile("^Installed: v(.*)$").matcher(s)).matches())
+            return "已安装：v" + m.group(1);
+        if ((m = Pattern.compile("^Hue: (\\d+)$").matcher(s)).matches())
+            return "色相：" + m.group(1);
+        if ((m = Pattern.compile("^Saturation: (\\d+)%$").matcher(s)).matches())
+            return "饱和度：" + m.group(1) + "%";
+        if ((m = Pattern.compile("^Brightness: (\\d+)%$").matcher(s)).matches())
+            return "明度：" + m.group(1) + "%";
+        if ((m = Pattern.compile("^Clear ← (\\d+)% → Frosted$").matcher(s)).matches())
+            return "通透 ← " + m.group(1) + "% → 磨砂";
+        if ((m = Pattern.compile("^Message #(\\d+) · (User|Group|Channel) (\\d+)$").matcher(s)).matches()) {
+            String kind = "User".equals(m.group(2)) ? "用户" : ("Group".equals(m.group(2)) ? "群组" : "频道");
+            return "消息 #" + m.group(1) + " · " + kind + " " + m.group(3);
+        }
+        if ((m = Pattern.compile("^Saved (\\d+) active rules$").matcher(s)).matches())
+            return "已保存 " + m.group(1) + " 条生效规则";
+        if ((m = Pattern.compile("^Found (\\d+) deleted messages\\.\\n\\n• Merge: keeps existing messages and adds only new ones\\.\\n• Overwrite: replaces matching existing entries with the backup\\.$").matcher(s)).matches())
+            return "找到 " + m.group(1) + " 条已删除消息。\n\n• 合并：保留现有消息，仅添加新消息。\n• 覆盖：用备份替换匹配的现有条目。";
+        if ((m = Pattern.compile("^Imported (\\d+) new deleted messages$").matcher(s)).matches())
+            return "已导入 " + m.group(1) + " 条新的已删除消息";
+        if ((m = Pattern.compile("^Imported (\\d+) settings\\. Restart app to apply all\\.$").matcher(s)).matches())
+            return "已导入 " + m.group(1) + " 项设置。重启应用后全部生效。";
+        if ((m = Pattern.compile("^Export failed: (.*)$").matcher(s)).matches())
+            return "导出失败：" + m.group(1);
+        if ((m = Pattern.compile("^Import failed: (.*)$").matcher(s)).matches())
+            return "导入失败：" + m.group(1);
+        if ((m = Pattern.compile("^Restart (.+) to apply this change\\?$").matcher(s)).matches())
+            return "重启 " + m.group(1) + " 以应用此更改？";
+        if ((m = Pattern.compile("^Restart (.+)$").matcher(s)).matches())
+            return "重启 " + m.group(1);
+        if (s.endsWith(" (Beta)")) return zh(s.substring(0, s.length() - 7)) + "（测试版）";
+        return s;
+    }
+
+    /** AlertDialog.Builder wrapper that runs every dialog label through {@link #zh(String)}. */
+    private static final class LocalizedDialogBuilder {
+        private final AlertDialog.Builder b;
+
+        LocalizedDialogBuilder(AlertDialog.Builder b) {
+            this.b = b;
+        }
+
+        LocalizedDialogBuilder setTitle(CharSequence t) {
+            b.setTitle(zh(t == null ? null : t.toString()));
+            return this;
+        }
+
+        LocalizedDialogBuilder setMessage(CharSequence t) {
+            b.setMessage(zh(t == null ? null : t.toString()));
+            return this;
+        }
+
+        LocalizedDialogBuilder setView(View v) {
+            b.setView(v);
+            return this;
+        }
+
+        LocalizedDialogBuilder setPositiveButton(CharSequence t, DialogInterface.OnClickListener l) {
+            b.setPositiveButton(zh(t == null ? null : t.toString()), l);
+            return this;
+        }
+
+        LocalizedDialogBuilder setNegativeButton(CharSequence t, DialogInterface.OnClickListener l) {
+            b.setNegativeButton(zh(t == null ? null : t.toString()), l);
+            return this;
+        }
+
+        LocalizedDialogBuilder setNeutralButton(CharSequence t, DialogInterface.OnClickListener l) {
+            b.setNeutralButton(zh(t == null ? null : t.toString()), l);
+            return this;
+        }
+
+        LocalizedDialogBuilder setItems(CharSequence[] items, DialogInterface.OnClickListener l) {
+            b.setItems(zhAll(items), l);
+            return this;
+        }
+
+        LocalizedDialogBuilder setSingleChoiceItems(CharSequence[] items, int checkedItem, DialogInterface.OnClickListener l) {
+            b.setSingleChoiceItems(zhAll(items), checkedItem, l);
+            return this;
+        }
+
+        LocalizedDialogBuilder setMultiChoiceItems(CharSequence[] items, boolean[] checked, DialogInterface.OnMultiChoiceClickListener l) {
+            b.setMultiChoiceItems(zhAll(items), checked, l);
+            return this;
+        }
+
+        AlertDialog show() {
+            return b.show();
+        }
     }
 
     private String themeModeLabel() {
@@ -847,7 +1306,7 @@ public class SettingsActivity {
                         ConfigPreferences.putInt(ThemeEngine.PREF_ACCENT_COLOR, parsed);
                         controller.refresh();
                     } catch (Throwable ignored) {
-                        Toast.makeText(context, "Invalid hex color", Toast.LENGTH_SHORT).show();
+                        toast("Invalid hex color", Toast.LENGTH_SHORT);
                     }
                 })
                 .setNegativeButton(Translator.get(Keys.Cancel), null).show();
@@ -957,7 +1416,7 @@ public class SettingsActivity {
                     } catch (Throwable ignored) {
                     }
                     LocalPeerAppearance.setEmoji(emojiInput.getText().toString());
-                    Toast.makeText(context, "Saved local appearance", Toast.LENGTH_SHORT).show();
+                    toast("Saved local appearance", Toast.LENGTH_SHORT);
                 })
                 .setNegativeButton(Translator.get(Keys.Cancel), null).show();
     }
@@ -1011,9 +1470,9 @@ public class SettingsActivity {
         if (!(context instanceof Activity)) return;
         SafFilePicker.createDocument((Activity) context, "application/zip", "opentelevip-chats.zip", uri -> {
             if (uri == null) return;
-            Toast.makeText(context, "Exporting chats in background…", Toast.LENGTH_SHORT).show();
+            toast("Exporting chats in background…", Toast.LENGTH_SHORT);
             ChatExporter.exportAllAccountsToUri(context, uri, () ->
-                    Toast.makeText(context, "Chat export complete!", Toast.LENGTH_SHORT).show());
+                    toast("Chat export complete!", Toast.LENGTH_SHORT));
         });
     }
 
@@ -1061,15 +1520,68 @@ public class SettingsActivity {
                         if (d instanceof AlertDialog) {
                             ((AlertDialog) d).getListView().setItemChecked(which, false);
                         }
-                        Toast.makeText(context, "At least one tab must remain visible", Toast.LENGTH_SHORT).show();
+                        toast("At least one tab must remain visible", Toast.LENGTH_SHORT);
                     }
                 })
                 .setPositiveButton(Translator.get(Keys.Done), (d, w) -> promptRestart())
                 .show();
     }
 
+    private int messageBlockRuleCount() {
+        String stored = ConfigPreferences.getString(MESSAGE_BLOCKS_PREF);
+        if (stored == null || stored.isEmpty()) return 0;
+        int count = 0;
+        for (String line : stored.split("\\r?\\n")) {
+            String t = line.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) count++;
+        }
+        return count;
+    }
+
+    private void showMessageBlockRulesDialog() {
+        String stored = ConfigPreferences.getString(MESSAGE_BLOCKS_PREF);
+        final List<String> lines = new ArrayList<>();
+        if (stored != null) {
+            for (String line : stored.split("\\r?\\n")) {
+                String t = line.trim();
+                if (!t.isEmpty() && !t.startsWith("#")) lines.add(t);
+            }
+        }
+        if (lines.isEmpty()) {
+            toast("No messages blocked by long-press", Toast.LENGTH_SHORT);
+            return;
+        }
+        String[] labels = new String[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i);
+            if (l.startsWith("msg:")) {
+                String[] p = l.split(":");
+                if (p.length >= 4) {
+                    String kind = "u".equals(p[1]) ? "User" : ("c".equals(p[1]) ? "Group" : "Channel");
+                    l = "Message #" + p[3] + " · " + kind + " " + p[2];
+                }
+            }
+            labels[i] = l.length() > 80 ? l.substring(0, 80) + "…" : l;
+        }
+        dialogBuilder()
+                .setTitle("Blocked From Messages")
+                .setItems(labels, (d, which) -> {
+                    lines.remove(which);
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < lines.size(); i++) {
+                        if (i > 0) sb.append('\n');
+                        sb.append(lines.get(i));
+                    }
+                    ConfigPreferences.putString(MESSAGE_BLOCKS_PREF, sb.toString());
+                    AdBlock.reloadRules();
+                    toast("Rule removed — blocked messages restored", Toast.LENGTH_SHORT);
+                })
+                .setNegativeButton(Translator.get(Keys.Cancel), null)
+                .show();
+    }
+
     private void showCustomRulesDialog() {
-        EditText input = makeEditText("One rule per line (# for comments)",
+        EditText input = makeEditText("One rule per line: keyword, @handle, t.me/link or =exact text (# comments)",
                 ConfigPreferences.getString(AdBlock.PREF_CUSTOM_RULES));
         input.setMinLines(6);
         dialogBuilder()
@@ -1078,7 +1590,7 @@ public class SettingsActivity {
                 .setPositiveButton(Translator.get(Keys.Save), (d, w) -> {
                     ConfigPreferences.putString(AdBlock.PREF_CUSTOM_RULES, input.getText().toString());
                     AdBlock.reloadRules();
-                    Toast.makeText(context, "Saved " + AdBlock.engine().ruleCount() + " active rules", Toast.LENGTH_SHORT).show();
+                    toast("Saved " + AdBlock.engine().ruleCount() + " active rules", Toast.LENGTH_SHORT);
                 })
                 .setNegativeButton(Translator.get(Keys.Cancel), null)
                 .show();
@@ -1097,16 +1609,16 @@ public class SettingsActivity {
                         ConfigPreferences.remove(AdListUpdater.PREF_REMOTE_CACHE);
                         ConfigPreferences.putInt(AdListUpdater.PREF_REMOTE_COUNT, 0);
                         AdBlock.reloadRules();
-                        Toast.makeText(context, "Remote ad list cleared", Toast.LENGTH_SHORT).show();
+                        toast("Remote ad list cleared", Toast.LENGTH_SHORT);
                         return;
                     }
                     if (!AdListUpdater.isValidRemoteUrl(url)) {
-                        Toast.makeText(context, "Remote ad list URL must start with https://", Toast.LENGTH_SHORT).show();
+                        toast("Remote ad list URL must start with https://", Toast.LENGTH_SHORT);
                         return;
                     }
                     ConfigPreferences.putString(AdListUpdater.PREF_REMOTE_URL, url);
                     AdListUpdater.refreshAsync(true, () -> AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "Live list: " + AdListUpdater.cachedCount() + " rules", Toast.LENGTH_SHORT).show()));
+                            toast("Live list: " + AdListUpdater.cachedCount() + " rules", Toast.LENGTH_SHORT)));
                 })
                 .setNegativeButton(Translator.get(Keys.Cancel), null)
                 .show();
@@ -1125,7 +1637,7 @@ public class SettingsActivity {
         String fileName = encrypted ? "opentelevip-deleted.otvbak" : "opentelevip-deleted.json";
         SafFilePicker.createDocument((Activity) context, encrypted ? "application/octet-stream" : "application/json", fileName, uri -> {
             if (uri == null) return;
-            Toast.makeText(context, "Exporting backup…", Toast.LENGTH_SHORT).show();
+            toast("Exporting backup…", Toast.LENGTH_SHORT);
             new Thread(() -> {
                 try {
                     String json = DeletedMessagesBackup.serialize(DeletedMessageDatabase.get(context).getAllRecords());
@@ -1137,11 +1649,11 @@ public class SettingsActivity {
                         out.write(outBytes);
                     }
                     AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "Backup exported", Toast.LENGTH_SHORT).show());
+                            toast("Backup exported", Toast.LENGTH_SHORT));
                 } catch (Throwable t) {
                     Logger.e(t);
                     AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "Export failed: " + t.getMessage(), Toast.LENGTH_SHORT).show());
+                            toast("Export failed: " + t.getMessage(), Toast.LENGTH_SHORT));
                 }
             }, "OpenTeleVIP-Backup").start();
         });
@@ -1165,7 +1677,7 @@ public class SettingsActivity {
                 } catch (Throwable t) {
                     Logger.e(t);
                     AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "This file is not a valid backup", Toast.LENGTH_LONG).show());
+                            toast("This file is not a valid backup", Toast.LENGTH_LONG));
                 }
             }, "OpenTeleVIP-Backup").start();
         });
@@ -1190,7 +1702,7 @@ public class SettingsActivity {
             } catch (Throwable t) {
                 Logger.e(t);
                 AndroidUtilities.runOnUIThread(() ->
-                        Toast.makeText(context, "Could not open backup (wrong passphrase or invalid file)", Toast.LENGTH_LONG).show());
+                        toast("Could not open backup (wrong passphrase or invalid file)", Toast.LENGTH_LONG));
             }
         }, "OpenTeleVIP-Backup").start();
     }
@@ -1201,11 +1713,11 @@ public class SettingsActivity {
                 int added = DeletedMessageDatabase.get(context).importRecords(records, overwrite);
                 MessageStorage.reinjectDeletedMessages(records);
                 AndroidUtilities.runOnUIThread(() ->
-                        Toast.makeText(context, "Imported " + added + " new deleted messages", Toast.LENGTH_SHORT).show());
+                        toast("Imported " + added + " new deleted messages", Toast.LENGTH_SHORT));
             } catch (Throwable t) {
                 Logger.e(t);
                 AndroidUtilities.runOnUIThread(() ->
-                        Toast.makeText(context, "Import failed: " + t.getMessage(), Toast.LENGTH_SHORT).show());
+                        toast("Import failed: " + t.getMessage(), Toast.LENGTH_SHORT));
             }
         }, "OpenTeleVIP-Backup").start();
     }
@@ -1223,7 +1735,7 @@ public class SettingsActivity {
                 .setPositiveButton(Translator.get(Keys.Done), (d, w) -> {
                     String pass = input.getText().toString();
                     if (pass.isEmpty()) {
-                        Toast.makeText(context, "Passphrase cannot be empty", Toast.LENGTH_SHORT).show();
+                        toast("Passphrase cannot be empty", Toast.LENGTH_SHORT);
                         return;
                     }
                     cb.onPassphrase(pass);
@@ -1241,11 +1753,11 @@ public class SettingsActivity {
                     if (out == null) throw new IllegalStateException("Cannot open destination file");
                     out.write(SettingsBackup.exportJson(context).getBytes(StandardCharsets.UTF_8));
                     AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "Settings exported", Toast.LENGTH_SHORT).show());
+                            toast("Settings exported", Toast.LENGTH_SHORT));
                 } catch (Throwable t) {
                     Logger.e(t);
                     AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show());
+                            toast("Export failed", Toast.LENGTH_SHORT));
                 }
             }, "OpenTeleVIP-Backup").start();
         });
@@ -1263,12 +1775,12 @@ public class SettingsActivity {
                         ConfigManager.load(context);
                         AdBlock.reloadRules();
                         controller.refresh();
-                        Toast.makeText(context, "Imported " + count + " settings. Restart app to apply all.", Toast.LENGTH_LONG).show();
+                        toast("Imported " + count + " settings. Restart app to apply all.", Toast.LENGTH_LONG);
                     });
                 } catch (Throwable t) {
                     Logger.e(t);
                     AndroidUtilities.runOnUIThread(() ->
-                            Toast.makeText(context, "Invalid settings file", Toast.LENGTH_SHORT).show());
+                            toast("Invalid settings file", Toast.LENGTH_SHORT));
                 }
             }, "OpenTeleVIP-Backup").start();
         });
@@ -1327,7 +1839,7 @@ public class SettingsActivity {
 
     private TextView makeText(String text, float sp, int color, boolean bold) {
         TextView tv = new TextView(context);
-        tv.setText(text);
+        tv.setText(clean(zh(text)));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         tv.setTextColor(color);
         if (bold) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
@@ -1344,7 +1856,7 @@ public class SettingsActivity {
 
     private EditText makeEditText(String hint, String initialText) {
         EditText et = new EditText(context);
-        et.setHint(hint);
+        et.setHint(zh(hint));
         if (initialText != null) et.setText(initialText);
         et.setTextColor(palette.textPrimary);
         et.setHintTextColor(palette.textSecondary);
