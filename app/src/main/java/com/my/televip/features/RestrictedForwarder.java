@@ -47,6 +47,21 @@ public final class RestrictedForwarder {
     private static volatile boolean initialized = false;
     private static final Set<Object> OWN_COPY_CALLS =
             Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+    private static final ThreadLocal<Boolean> FORCE_ACTIVE = new ThreadLocal<>();
+
+    /**
+     * Scopes a single forward call (such as Forward to Saved Messages) to allow local copy
+     * forwarding even when the global Removes Content Saving toggle is currently off.
+     */
+    public static void setForceActive(boolean active) {
+        if (active) FORCE_ACTIVE.set(Boolean.TRUE);
+        else FORCE_ACTIVE.remove();
+    }
+
+    private static boolean isActive() {
+        return Boolean.TRUE.equals(FORCE_ACTIVE.get())
+                || (ConfigManager.removesContentSaving != null && ConfigManager.removesContentSaving.isEnable());
+    }
 
     private RestrictedForwarder() {
     }
@@ -122,8 +137,7 @@ public final class RestrictedForwarder {
                 AbstractMethodHook hook = new AbstractMethodHook() {
                     @Override
                     protected void beforeMethod(MethodHookParam param) {
-                        if (ConfigManager.removesContentSaving == null
-                                || !ConfigManager.removesContentSaving.isEnable()) return;
+                        if (!isActive()) return;
                         try {
                             ArrayList<?> msgs = (ArrayList<?>) param.args[0];
                             if (msgs == null || msgs.isEmpty()) return;
@@ -213,6 +227,127 @@ public final class RestrictedForwarder {
         TLRPC.Message owner = mo.getMessageOwner();
         if (owner == null || owner.message == null) return false;
         return isRestricted(mo, owner);
+    }
+
+    /**
+     * Invokes {@code SendMessagesHelper#sendMessage(ArrayList, long, ...)} across Telegram 11–13.x
+     * and R8-obfuscated builds (7-arg through 13-arg overloads), routing restricted messages through
+     * local copy forwarding without mutating global preferences.
+     */
+    public static boolean forwardMessages(int account, ArrayList<Object> rawMessages, long targetPeer, boolean allowRestrictedCopy) {
+        if (rawMessages == null || rawMessages.isEmpty() || targetPeer == 0L) return false;
+        try {
+            Class<?> smh = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.SendMessagesHelper"),
+                    Utils.classLoader);
+            if (smh == null) return false;
+            Object helper = findSendMessagesHelperInstance(smh, account);
+            Method send = findForwardSendMethod(smh);
+            if (helper == null || send == null) return false;
+            Object[] args = buildForwardArgs(send, rawMessages, targetPeer);
+            send.setAccessible(true);
+            if (allowRestrictedCopy) {
+                init();
+                setForceActive(true);
+            }
+            try {
+                send.invoke(helper, args);
+                return true;
+            } finally {
+                if (allowRestrictedCopy) setForceActive(false);
+            }
+        } catch (Throwable t) {
+            Logger.e(t);
+            return false;
+        }
+    }
+
+    private static Object findSendMessagesHelperInstance(Class<?> smh, int account) {
+        try {
+            Method getInst = XReflect.findMethodExactIfExists(smh, "getInstance", int.class);
+            if (getInst == null) {
+                for (Method m : smh.getDeclaredMethods()) {
+                    if (Modifier.isStatic(m.getModifiers()) && m.getReturnType() == smh
+                            && m.getParameterCount() == 1 && m.getParameterTypes()[0] == int.class) {
+                        getInst = m;
+                        break;
+                    }
+                }
+            }
+            if (getInst != null) {
+                getInst.setAccessible(true);
+                return getInst.invoke(null, account);
+            }
+            Class<?> aiCls = XReflect.findClassIfExists(
+                    AutomationResolver.resolve("org.telegram.messenger.AccountInstance"),
+                    Utils.classLoader);
+            if (aiCls != null) {
+                String aiGetInst = AutomationResolver.resolve(
+                        "AccountInstance", "getInstance", AutomationResolver.ResolverType.Method);
+                Object ai = XReflect.callStaticMethod(aiCls, aiGetInst, account);
+                if (ai != null) {
+                    for (Method m : aiCls.getDeclaredMethods()) {
+                        if (!Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 0 && m.getReturnType() == smh) {
+                            m.setAccessible(true);
+                            return m.invoke(ai);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** Selects the cleanest {@code sendMessage(ArrayList, long, boolean, boolean, boolean, ...)} overload. */
+    public static Method findForwardSendMethod(Class<?> smh) {
+        if (smh == null) return null;
+        Method exact7Named = null;
+        Method shortestNamed = null;
+        Method exact7Any = null;
+        Method widestAny = null;
+        for (Method m : smh.getDeclaredMethods()) {
+            if (Modifier.isStatic(m.getModifiers()) || m.getReturnType() != int.class) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length < 7 || p[0] != ArrayList.class || p[1] != long.class
+                    || p[2] != boolean.class || p[3] != boolean.class || p[4] != boolean.class
+                    || p[5] != int.class) {
+                continue;
+            }
+            boolean isNamed = "sendMessage".equals(m.getName());
+            if (p.length == 7 && p[6] == long.class) {
+                if (isNamed) exact7Named = m;
+                else if (exact7Any == null) exact7Any = m;
+            }
+            if (isNamed) {
+                if (shortestNamed == null || p.length < shortestNamed.getParameterCount()) {
+                    shortestNamed = m;
+                }
+            } else {
+                if (widestAny == null || p.length > widestAny.getParameterCount()) {
+                    widestAny = m;
+                }
+            }
+        }
+        if (exact7Named != null) return exact7Named;
+        if (shortestNamed != null) return shortestNamed;
+        if (exact7Any != null) return exact7Any;
+        return widestAny;
+    }
+
+    /** Builds safe default arguments for any {@code sendMessage(ArrayList, long, ...)} overload. */
+    public static Object[] buildForwardArgs(Method send, ArrayList<?> rawMessages, long targetPeer) {
+        Class<?>[] p = send.getParameterTypes();
+        Object[] args = new Object[p.length];
+        args[0] = rawMessages;
+        args[1] = targetPeer;
+        for (int i = 2; i < p.length; i++) {
+            if (p[i] == boolean.class) args[i] = false;
+            else if (p[i] == int.class) args[i] = 0;
+            else if (p[i] == long.class) args[i] = 0L;
+            else args[i] = null;
+        }
+        return args;
     }
 
     private static Object findReplyToTopMsg(Object[] args) {

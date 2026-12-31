@@ -581,7 +581,7 @@ public class SettingsActivity {
                 .addToggle("Built-in 11-Language Ad List", "Builtin ad list", "Blocks spam & phishing across 11 languages (" + AdBlock.engine().ruleCount() + " active rules)", AdBlock.PREF_USE_BUILTIN, true, false, AdBlock::reloadRules)
                 .addToggle("Enable Remote Ad List", "Remote ad list", "Optional user-configured remote rule list URL", AdBlock.PREF_USE_REMOTE, false, false, AdBlock::reloadRules)
                 .addAction("Edit Custom Ad Rules", "Custom keywords links", "Keywords, @handles, t.me/ links or =exact message text (also long-press a message)", () -> showCustomRulesDialog())
-                .addAction("Blocked From Messages", "Long-press blocked messages", messageBlockRuleCount() + " rules · tap to unblock & restore", () -> showMessageBlockRulesDialog())
+                .addAction("Blocked From Messages", "Long-press blocked messages", messageBlockRuleCount() + " rules · tap to unblock & restore", () -> showMessageBlockRulesDialog(controller))
                 .addAction("Set Remote Ad List URL", "Remote ad list url", "Cached: " + AdListUpdater.cachedCount() + " rules" + lastAdTime, () -> showRemoteUrlDialog())
                 .addAction("Refresh Live Ad List Now", "Refresh live ad list", "Fetch latest rules using Telegram proxy if enabled", () -> {
                     String remoteUrl = ConfigPreferences.getString(AdListUpdater.PREF_REMOTE_URL);
@@ -1538,7 +1538,7 @@ public class SettingsActivity {
         return count;
     }
 
-    private void showMessageBlockRulesDialog() {
+    private void showMessageBlockRulesDialog(SettingsController controller) {
         String stored = ConfigPreferences.getString(MESSAGE_BLOCKS_PREF);
         final List<String> lines = new ArrayList<>();
         if (stored != null) {
@@ -1574,6 +1574,7 @@ public class SettingsActivity {
                     }
                     ConfigPreferences.putString(MESSAGE_BLOCKS_PREF, sb.toString());
                     AdBlock.reloadRules();
+                    renderCards(controller);
                     toast("Rule removed — blocked messages restored", Toast.LENGTH_SHORT);
                 })
                 .setNegativeButton(Translator.get(Keys.Cancel), null)

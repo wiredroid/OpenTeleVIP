@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.11 (OpenTeleVIP - Exact Ad Rules, Message-Identity Blocking, Forward to Saved Messages & Chinese UI Localization)
+
+- **Exact Whole-Message Ad Rules (`AdFilterEngine`, PR #3)**: Added `=text` rule syntax that matches only when a message's entire normalized text equals the rule (supporting `\n`, `\r`, and `\\` escapes alongside case/zero-width/homoglyph normalization) without triggering on substrings, and counted exact rules in `ruleCount()`.
+- **One-Tap Message Blocking & Forward to Saved Messages (`AdRuleFromMessage`, `AdBlock`, `RestrictedForwarder`, PR #4 + hardening)**:
+  - Added **Block Message** and **Forward to Saved Messages** to Telegram's message context menu (`fillMessageMenu`) as well as the action-mode floating pill / toolbar shortcut on Telegram 11.x–13.x.
+  - Blocking records the stable message identity (`msg:u|c|h:<peerId>:<msgId>`) in `AdFilterMessageBlocks` so the exact message stays hidden across caption edits without blocking the sender, collapses its bubble (`0×0`), and hides its sender avatar (`ChatMessageCell#getAvatarImage`).
+  - Added **Blocked From Messages** management in *Settings → Privacy → Ads & Scam Blocking* to inspect and restore individual blocked messages with instant card-counter refresh.
+  - Hardened PR #4 across multi-account and R8-obfuscated Telegram 13.4+ / fork builds: removed static cross-account caching in `AdBlock.selfUserId(account)`, used resolved `TLRPC.Message#getPeer_id()` in `isSavedMessages()`, fixed `selectedMessagesIds` 2-bucket (`[main, merged]`) collection, scoped restricted-copy forwarding via `RestrictedForwarder.forwardMessages(...)` + `ThreadLocal` `FORCE_ACTIVE` without permanently mutating `RemovesContentSaving`, persisted `BlockAds` via `ConfigManager.syncToggle`, and prevented floating-pill overlap when the modern popup menu is open.
+- **Full Chinese Settings & Privacy Check Localization (`SettingsActivity`, `PhoneProtection`, PR #5 + polish)**: Localized all Settings card titles, toggles, subtitles, pickers, dialogs, search queries, dynamic status labels, and Phone Number Protection / Privacy Check dialogs & toasts into Simplified Chinese (`zh`), plus added a clear prompt when tapping **Refresh Live Ad List Now** before configuring a remote rule URL.
+
 ## 2.2.10 (OpenTeleVIP - Settings UI Polish, Light Mode Bars & Album File Size Fix)
 
 - **Bottom Tab Bar Clipping Fixed (`SettingsActivity`)**: Fixed the `"Appearance"` tab label trimming to `"Appearanc"` on high-DPI displays (`PYB110` 1272×2772 DPI 560) using `WRAP_CONTENT` + weight, `autoSizeTextTypeUniformWithConfiguration(9–13 sp)`, single-line end ellipsis, compact horizontal padding, and spring press feedback.

@@ -77,20 +77,27 @@ public class AdBlock {
     private static volatile boolean rulesLoaded = false;
     private static volatile Set<String> blockedMessageKeys = Collections.emptySet();
 
+    /**
+     * Extracts a stable identity key ({@code msg:<u|c|h>:<peerId>:<msgId>}) from raw components.
+     * Returns {@code null} when {@code msgId == 0} or no peer ID is present.
+     */
+    public static String formatMessageKey(int msgId, long userId, long chatId, long channelId) {
+        if (msgId == 0) return null;
+        if (userId != 0) return "msg:u:" + userId + ":" + msgId;
+        if (chatId != 0) return "msg:c:" + chatId + ":" + msgId;
+        if (channelId != 0) return "msg:h:" + channelId + ":" + msgId;
+        return null;
+    }
+
     /** Stable identity key for "block this message" rules: peer (user/chat/channel) + message id. */
     public static String messageKey(com.my.televip.virtuals.tgnet.TLRPC.Message msg) {
-        if (msg == null) return null;
+        if (msg == null || msg.message == null) return null;
         try {
             int id = msg.getID();
             if (id == 0) return null;
             com.my.televip.virtuals.tgnet.TLRPC.Peer peer = msg.getPeer_id();
-            if (peer == null) return null;
-            long uid = peer.getUser_id();
-            if (uid != 0) return "msg:u:" + uid + ":" + id;
-            long cid = peer.getChat_id();
-            if (cid != 0) return "msg:c:" + cid + ":" + id;
-            long chid = peer.getChannel_id();
-            if (chid != 0) return "msg:h:" + chid + ":" + id;
+            if (peer == null || peer.isEmpty()) return null;
+            return formatMessageKey(id, peer.getUser_id(), peer.getChat_id(), peer.getChannel_id());
         } catch (Throwable ignored) {
         }
         return null;
@@ -369,9 +376,11 @@ public class AdBlock {
     /** True when the message lives in Saved Messages (peer is the signed-in user). */
     private static boolean isSavedMessages(Object messageOwner) {
         try {
-            Object peer = messageOwner.getClass().getField("peer_id").get(messageOwner);
-            if (peer == null) return false;
-            long peerUser = peer.getClass().getField("user_id").getLong(peer);
+            com.my.televip.virtuals.tgnet.TLRPC.Message wrapped =
+                    new com.my.televip.virtuals.tgnet.TLRPC.Message(messageOwner);
+            com.my.televip.virtuals.tgnet.TLRPC.Peer peer = wrapped.getPeer_id();
+            if (peer == null || peer.isEmpty()) return false;
+            long peerUser = peer.getUser_id();
             if (peerUser == 0) return false;
             long self = selfUserId();
             return self != 0 && peerUser == self;
@@ -380,10 +389,12 @@ public class AdBlock {
         }
     }
 
-    private static volatile long cachedSelfUserId = 0;
-
     public static long selfUserId() {
-        if (cachedSelfUserId != 0) return cachedSelfUserId;
+        return selfUserId(com.my.televip.virtuals.messenger.UserConfig.getSelectedAccount());
+    }
+
+    /** Returns the client user ID for {@code account} without caching across account switches. */
+    public static long selfUserId(int account) {
         try {
             Class<?> uc = ClassLoad.getClass(ClassNames.USER_CONFIG);
             if (uc == null) return 0;
@@ -397,11 +408,8 @@ public class AdBlock {
                 }
             }
             if (instances == null) return 0;
-            int account = com.my.televip.virtuals.messenger.UserConfig.getSelectedAccount();
             if (account < 0 || account >= instances.length || instances[account] == null) return 0;
-            long id = new com.my.televip.virtuals.messenger.UserConfig(instances[account]).getClientUserId();
-            if (id != 0) cachedSelfUserId = id;
-            return id;
+            return new com.my.televip.virtuals.messenger.UserConfig(instances[account]).getClientUserId();
         } catch (Throwable t) {
             return 0;
         }

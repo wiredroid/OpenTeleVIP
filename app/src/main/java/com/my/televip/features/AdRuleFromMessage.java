@@ -50,9 +50,11 @@ import java.util.List;
 public final class AdRuleFromMessage {
 
     private static final int OPTION_BLOCK_MESSAGE = 8353913;
+    private static final int OPTION_FORWARD_TO_SAVED = 8353915;
     private static final String FLOATING_TAG = "opentelevip_block_pill";
     private static final String FORWARD_ITEM_TAG = "opentelevip_forward_saved_item";
     private static volatile boolean initialized = false;
+    private static volatile boolean fillMessageMenuHooked = false;
     private static volatile View pendingCell;
     private static volatile View floatingButton;
 
@@ -95,17 +97,29 @@ public final class AdRuleFromMessage {
                     @Override
                     @SuppressWarnings("unchecked")
                     protected void afterMethod(MethodHookParam param) {
+                        fillMessageMenuHooked = true;
                         try {
                             ChatActivity chat = new ChatActivity(param.thisObject);
                             MessageObject mo = chat.getSelectedObject();
                             if (mo == null || mo.getMessageOwner() == null) return;
                             SaveEditsHistory.MenuLists lists = SaveEditsHistory.extractMenuLists(param.args);
-                            if (lists == null || lists.options.contains(OPTION_BLOCK_MESSAGE)) return;
-                            lists.items.add(Translator.get(Keys.BlockMessage));
-                            lists.options.add(OPTION_BLOCK_MESSAGE);
+                            if (lists == null) return;
                             Context ctx = SettingsController.currentContext();
-                            if (lists.addIcon && ctx != null) {
-                                lists.icons.add(SettingsIconResolver.getIconSettings(ctx));
+                            if (!lists.options.contains(OPTION_BLOCK_MESSAGE)) {
+                                lists.items.add(Translator.get(Keys.BlockMessage));
+                                lists.options.add(OPTION_BLOCK_MESSAGE);
+                                if (lists.addIcon && ctx != null) {
+                                    lists.icons.add(SettingsIconResolver.getIconSettings(ctx));
+                                }
+                            }
+                            if (!lists.options.contains(OPTION_FORWARD_TO_SAVED)
+                                    && (mo.getMessageOwner().getFlags() & ShowDeletedMessages.FLAG_DELETED) == 0) {
+                                lists.items.add(Translator.get(Keys.ForwardToSaved));
+                                lists.options.add(OPTION_FORWARD_TO_SAVED);
+                                if (lists.addIcon && ctx != null) {
+                                    int fwdIcon = Drawables.id(ctx, "msg_fave", "msg_forward", "msg_save");
+                                    lists.icons.add(fwdIcon != 0 ? fwdIcon : SettingsIconResolver.getIconSettings(ctx));
+                                }
                             }
                         } catch (Throwable t) {
                             Logger.e(t);
@@ -121,12 +135,18 @@ public final class AdRuleFromMessage {
                         new AbstractMethodHook() {
                             @Override
                             protected void beforeMethod(MethodHookParam param) {
-                                if (((int) param.args[0]) != OPTION_BLOCK_MESSAGE) return;
+                                int opt = (int) param.args[0];
+                                if (opt != OPTION_BLOCK_MESSAGE && opt != OPTION_FORWARD_TO_SAVED) return;
                                 param.setResult(null);
                                 try {
                                     ChatActivity chat = new ChatActivity(param.thisObject);
                                     Context ctx = SettingsController.currentContext();
-                                    blockMessage(ctx, chat.getSelectedObject());
+                                    if (ctx == null) ctx = contextOf(param.thisObject);
+                                    if (opt == OPTION_BLOCK_MESSAGE) {
+                                        blockMessage(ctx, chat.getSelectedObject());
+                                    } else {
+                                        forwardSingleMessageToSaved(ctx, param.thisObject, chat.getSelectedObject());
+                                    }
                                 } catch (Throwable t) {
                                     Logger.e(t);
                                 }
@@ -156,17 +176,26 @@ public final class AdRuleFromMessage {
                         final View cell = pendingCell;
                         pendingCell = null;
                         if (cell == null) return;
-                        if (!cell.getClass().getName().endsWith("ChatMessageCell")) return;
-                        if (!actionModeShowed(param.thisObject)) return;
+                        if (!isChatMessageCell(cell)) return;
+                        if (!actionModeShowed(param.thisObject)) {
+                            removeFloatingButton();
+                            return;
+                        }
+                        // When fillMessageMenu already provides Block Message on modern clients,
+                        // only show the floating pill if the user entered multi-select action mode
+                        // (without duplicating the popup menu).
+                        if (fillMessageMenuHooked && hasPopupMenuOpen(param.thisObject)) {
+                            removeFloatingButton();
+                            return;
+                        }
                         MessageObject mo = currentSelectedMessage(param.thisObject);
                         if (mo == null) {
                             try {
-                                Object m = XReflect.callMethod(cell, "getMessageObject");
-                                if (m != null) mo = new MessageObject(m);
+                                mo = new com.my.televip.virtuals.ui.Cells.ChatMessageCell(cell).getMessageObject();
                             } catch (Throwable ignored) {
                             }
                         }
-                        if (mo == null || mo.getMessageOwner() == null) {
+                        if (mo == null || mo.getMessageObject() == null || mo.getMessageOwner() == null) {
                             removeFloatingButton();
                             return;
                         }
@@ -174,6 +203,10 @@ public final class AdRuleFromMessage {
                         final Object chat = param.thisObject;
                         cell.post(() -> {
                             try {
+                                if (!actionModeShowed(chat)) {
+                                    removeFloatingButton();
+                                    return;
+                                }
                                 addFloatingButton(chat, cell, msg);
                             } catch (Throwable t) {
                                 Logger.e(t);
@@ -331,18 +364,57 @@ public final class AdRuleFromMessage {
         }
     }
 
+    private static boolean isChatMessageCell(View view) {
+        if (view == null) return false;
+        Class<?> cellCls = ClassLoad.getClass(ClassNames.CHAT_MESSAGE_CELL);
+        return (cellCls != null && cellCls.isInstance(view))
+                || view.getClass().getName().endsWith("ChatMessageCell");
+    }
+
+    private static boolean hasPopupMenuOpen(Object chatActivity) {
+        try {
+            Object scrim = XReflect.getObjectField(chatActivity, "scrimPopupWindow");
+            if (scrim != null) {
+                Method isShowing = XReflect.findMethodExactIfExists(scrim.getClass(), "isShowing");
+                if (isShowing != null && Boolean.TRUE.equals(isShowing.invoke(scrim))) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static void forwardSingleMessageToSaved(Context ctx, Object chatActivity, MessageObject mo) {
+        if (ctx == null || mo == null || mo.getMessageObject() == null) {
+            if (ctx != null) Toast.makeText(ctx, Translator.get(Keys.ForwardToSavedEmpty), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ArrayList<MessageObject> list = new ArrayList<>(1);
+        list.add(mo);
+        forwardSelectedListToSaved(ctx, chatActivity, list, false);
+    }
+
     private static void forwardToSavedMessages(Context ctx, Object chatActivity) {
+        ArrayList<MessageObject> selected = collectSelectedMessages(chatActivity);
+        forwardSelectedListToSaved(ctx, chatActivity, selected, true);
+    }
+
+    private static void forwardSelectedListToSaved(Context ctx, Object chatActivity,
+                                                   ArrayList<MessageObject> selected, boolean exitSelection) {
         try {
             ArrayList<Object> raw = new ArrayList<>();
-            ArrayList<MessageObject> selected = collectSelectedMessages(chatActivity);
-            for (MessageObject mo : selected) {
-                if (mo != null && mo.getMessageObject() != null) raw.add(mo.getMessageObject());
+            if (selected != null) {
+                for (MessageObject mo : selected) {
+                    if (mo != null && mo.getMessageObject() != null) raw.add(mo.getMessageObject());
+                }
             }
             if (raw.isEmpty()) {
                 Toast.makeText(ctx, Translator.get(Keys.ForwardToSavedEmpty), Toast.LENGTH_SHORT).show();
                 return;
             }
-            exitSelectionMode(chatActivity);
+            if (exitSelection) {
+                removeFloatingButton();
+                exitSelectionMode(chatActivity);
+            }
 
             boolean restricted = false;
             for (MessageObject mo : selected) {
@@ -351,28 +423,14 @@ public final class AdRuleFromMessage {
                     break;
                 }
             }
-            if (restricted && ConfigManager.removesContentSaving != null
-                    && !ConfigManager.removesContentSaving.isEnable()) {
-                ConfigManager.removesContentSaving.setEnable(true);
-            }
 
-            int account = 0;
-            try {
-                account = XReflect.getIntField(chatActivity, "currentAccount");
-            } catch (Throwable ignored) {
-            }
-            long self = AdBlock.selfUserId();
-            ClassLoader cl = Utils.classLoader != null ? Utils.classLoader : AdRuleFromMessage.class.getClassLoader();
-            Class<?> smh = XReflect.findClassIfExists(
-                    AutomationResolver.resolve("org.telegram.messenger.SendMessagesHelper"), cl);
-            Object helper = smh == null ? null : smh.getMethod("getInstance", int.class).invoke(null, account);
-            Method send = smh == null ? null : findForwardMethod(smh);
-            if (self == 0 || helper == null || send == null) {
+            int account = resolveAccount(chatActivity);
+            long self = AdBlock.selfUserId(account);
+            if (self == 0L) self = AdBlock.selfUserId();
+            if (self == 0L || !RestrictedForwarder.forwardMessages(account, raw, self, restricted)) {
                 Toast.makeText(ctx, Translator.get(Keys.ForwardToSavedFailed), Toast.LENGTH_SHORT).show();
                 return;
             }
-            send.setAccessible(true);
-            send.invoke(helper, raw, self, false, false, false, 0, 0L);
             Toast.makeText(ctx, Translator.get(Keys.ForwardToSavedDone), Toast.LENGTH_SHORT).show();
             Logger.l("AdRuleFromMessage: forwarded " + raw.size() + " message(s) to Saved Messages");
         } catch (Throwable t) {
@@ -384,17 +442,12 @@ public final class AdRuleFromMessage {
         }
     }
 
-    private static Method findForwardMethod(Class<?> smh) {
-        for (Method m : smh.getDeclaredMethods()) {
-            if (!"sendMessage".equals(m.getName()) || m.getReturnType() != int.class) continue;
-            Class<?>[] p = m.getParameterTypes();
-            if (p.length == 7 && p[0] == ArrayList.class && p[1] == long.class
-                    && p[2] == boolean.class && p[3] == boolean.class && p[4] == boolean.class
-                    && p[5] == int.class && p[6] == long.class) {
-                return m;
-            }
+    private static int resolveAccount(Object chatActivity) {
+        try {
+            return XReflect.getIntField(chatActivity, "currentAccount");
+        } catch (Throwable ignored) {
         }
-        return null;
+        return com.my.televip.virtuals.messenger.UserConfig.getSelectedAccount();
     }
 
     /** Fully leaves selection mode: clears the selected messages and hides the action bar. */
@@ -420,28 +473,27 @@ public final class AdRuleFromMessage {
     private static ArrayList<MessageObject> collectSelectedMessages(Object chatActivity) {
         ArrayList<MessageObject> out = new ArrayList<>();
         try {
-            int account = 0;
-            try {
-                account = XReflect.getIntField(chatActivity, "currentAccount");
-            } catch (Throwable ignored) {
-            }
+            Class<?> moCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
             Object idsObj = XReflect.getObjectField(chatActivity, "selectedMessagesIds");
             Object dictObj = XReflect.getObjectField(chatActivity, "messagesDict");
             if (idsObj instanceof android.util.SparseArray[]) {
+                // In Telegram ChatActivity, selectedMessagesIds and messagesDict are 2-element arrays:
+                // index 0 = main chat messages, index 1 = merged/migrated group messages (NOT indexed by account).
                 android.util.SparseArray<?>[] allIds = (android.util.SparseArray<?>[]) idsObj;
                 android.util.SparseArray<?>[] allDict = dictObj instanceof android.util.SparseArray[]
                         ? (android.util.SparseArray<?>[]) dictObj : null;
-                if (account >= 0 && account < allIds.length && allIds[account] != null) {
-                    android.util.SparseArray<?> ids = allIds[account];
-                    android.util.SparseArray<?> dict = allDict != null && account < allDict.length ? allDict[account] : null;
+                for (int bucket = 0; bucket < allIds.length; bucket++) {
+                    android.util.SparseArray<?> ids = allIds[bucket];
+                    if (ids == null || ids.size() == 0) continue;
+                    android.util.SparseArray<?> dict = allDict != null && bucket < allDict.length ? allDict[bucket] : null;
                     for (int i = 0; i < ids.size(); i++) {
                         Object v = ids.valueAt(i);
                         Object rawMo = null;
-                        if (v != null && v.getClass().getName().endsWith(".MessageObject")) {
+                        if (isMessageObject(v, moCls)) {
                             rawMo = v;
                         } else if (dict != null) {
                             Object m = dict.get(ids.keyAt(i));
-                            if (m != null && m.getClass().getName().endsWith(".MessageObject")) rawMo = m;
+                            if (isMessageObject(m, moCls)) rawMo = m;
                         }
                         if (rawMo != null) out.add(new MessageObject(rawMo));
                     }
@@ -455,6 +507,12 @@ public final class AdRuleFromMessage {
             if (mo != null && mo.getMessageObject() != null) out.add(mo);
         }
         return out;
+    }
+
+    private static boolean isMessageObject(Object obj, Class<?> moCls) {
+        if (obj == null) return false;
+        return (moCls != null && moCls.isInstance(obj))
+                || obj.getClass().getName().endsWith(".MessageObject");
     }
 
     // ---------------------------------------------------------------- block this message
@@ -484,7 +542,7 @@ public final class AdRuleFromMessage {
 
         boolean switchedOn = false;
         if (ConfigManager.blockAds != null && !ConfigManager.blockAds.isEnable()) {
-            ConfigManager.blockAds.setEnable(true);
+            ConfigManager.syncToggle(Keys.BlockAds, true);
             switchedOn = true;
         }
         AdBlock.init();

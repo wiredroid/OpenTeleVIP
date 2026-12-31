@@ -349,4 +349,81 @@ public class RegressionHardeningTest {
         assertEquals("2.5 MB", com.my.televip.features.AlbumFileSizes.formatBytes(2621440L));
         assertEquals("1.50 GB", com.my.televip.features.AlbumFileSizes.formatBytes(1610612736L));
     }
+
+    @SuppressWarnings("unused")
+    private static final class FakeSendMessagesHelper {
+        public int sendMessage(java.util.ArrayList<?> msgs, long peer, boolean asAlbum, boolean hideName,
+                               boolean notify, int scheduleDate, long quickReplyId) {
+            return msgs.size();
+        }
+
+        public int sendMessage(java.util.ArrayList<?> msgs, long peer, boolean asAlbum, boolean hideName,
+                               boolean notify, int scheduleDate, int payStars, Object replyTo,
+                               int effectId, long quickReplyId, long monoForumId, Object suggestion) {
+            return msgs.size();
+        }
+    }
+
+    @SuppressWarnings("unused")
+    private static final class FakeObfuscatedSendMessagesHelper {
+        public int a(java.util.ArrayList<?> msgs, long peer, boolean b1, boolean b2, boolean b3,
+                     int i1, int i2, Object o1, int i3, long l1, long l2, Object o2) {
+            return msgs.size();
+        }
+    }
+
+    @Test
+    public void pr345HardeningChecksMessageKeysForwardResolutionAndLangPacks() throws Exception {
+        // Message identity keys
+        assertEquals("msg:u:12345:99", com.my.televip.features.AdBlock.formatMessageKey(99, 12345L, 0L, 0L));
+        assertEquals("msg:c:67890:100", com.my.televip.features.AdBlock.formatMessageKey(100, 0L, 67890L, 0L));
+        assertEquals("msg:h:111222:101", com.my.televip.features.AdBlock.formatMessageKey(101, 0L, 0L, 111222L));
+        assertEquals(null, com.my.televip.features.AdBlock.formatMessageKey(0, 12345L, 0L, 0L));
+        assertEquals(null, com.my.televip.features.AdBlock.formatMessageKey(55, 0L, 0L, 0L));
+
+        // RestrictedForwarder overload selection across stock & R8-obfuscated SendMessagesHelper
+        java.lang.reflect.Method m7 = com.my.televip.features.RestrictedForwarder.findForwardSendMethod(FakeSendMessagesHelper.class);
+        assertNotNull(m7);
+        assertEquals(7, m7.getParameterCount());
+        Object[] args7 = com.my.televip.features.RestrictedForwarder.buildForwardArgs(m7, new java.util.ArrayList<>(), 42L);
+        assertEquals(7, args7.length);
+        assertEquals(42L, args7[1]);
+        assertEquals(Boolean.FALSE, args7[2]);
+        assertEquals(0, args7[5]);
+        assertEquals(0L, args7[6]);
+
+        java.lang.reflect.Method mObf = com.my.televip.features.RestrictedForwarder.findForwardSendMethod(FakeObfuscatedSendMessagesHelper.class);
+        assertNotNull(mObf);
+        assertEquals(12, mObf.getParameterCount());
+        Object[] args12 = com.my.televip.features.RestrictedForwarder.buildForwardArgs(mObf, new java.util.ArrayList<>(), 77L);
+        assertEquals(12, args12.length);
+        assertEquals(77L, args12[1]);
+        assertEquals(null, args12[7]);
+
+        // All 22 bundled language packs must parse as valid JSON and contain the 8 new PR #4 keys
+        String[] newKeys = {
+                com.my.televip.language.Keys.BlockMessage,
+                com.my.televip.language.Keys.BlockMessageEnabled,
+                com.my.televip.language.Keys.BlockMessageNoText,
+                com.my.televip.language.Keys.BlockMessageDone,
+                com.my.televip.language.Keys.ForwardToSaved,
+                com.my.televip.language.Keys.ForwardToSavedDone,
+                com.my.televip.language.Keys.ForwardToSavedFailed,
+                com.my.televip.language.Keys.ForwardToSavedEmpty
+        };
+        for (String lang : Translator.BUNDLED_LANGUAGES) {
+            try (java.io.InputStream is = getClass().getClassLoader().getResourceAsStream("lang/" + lang + ".json")) {
+                assertNotNull("Missing language pack: " + lang, is);
+                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+                org.json.JSONObject json = new org.json.JSONObject(new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+                for (String k : newKeys) {
+                    assertTrue("Missing key " + k + " in lang/" + lang + ".json",
+                            json.has(k) && !json.optString(k).isEmpty());
+                }
+            }
+        }
+    }
 }

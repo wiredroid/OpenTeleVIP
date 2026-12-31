@@ -7,7 +7,7 @@
 
 **Open-source (GPL-3.0) Xposed / Vector / LSPatch module for Telegram and its forks.**
 
-OpenTeleVIP (`io.github.wiredroid.opentelevip`, v2.2.10) builds on the last publicly available GPL-3.0 open-source release (**Re: TeleVIP v1.4**, derived from `mustafa1dev/TeleVip-LSPosed`) and cleanly re-implements the features introduced through v2.2.0 — completely free, local-first, with zero telemetry and zero paywalls.
+OpenTeleVIP (`io.github.wiredroid.opentelevip`, v2.2.11) builds on the last publicly available GPL-3.0 open-source release (**Re: TeleVIP v1.4**, derived from `mustafa1dev/TeleVip-LSPosed`) and cleanly re-implements the features introduced through v2.2.0 — completely free, local-first, with zero telemetry and zero paywalls.
 
 **[Download Latest Signed Release APK](https://github.com/wiredroid/OpenTeleVIP/releases/latest)**
 

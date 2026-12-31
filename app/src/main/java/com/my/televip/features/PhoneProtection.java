@@ -638,11 +638,11 @@ public final class PhoneProtection {
                 AndroidUtilities.runOnUIThread(() -> {
                     int ok = succeeded.get();
                     if (ok == 3) {
-                        Toast.makeText(context, "All 3 safe privacy rules applied", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, tr("All 3 safe privacy rules applied", "已应用全部 3 项安全隐私规则"), Toast.LENGTH_SHORT).show();
                     } else if (ok > 0) {
-                        Toast.makeText(context, "Applied " + ok + "/3 safe privacy rules", Toast.LENGTH_LONG).show();
+                        Toast.makeText(context, tr("Applied " + ok + "/3 safe privacy rules", "已应用 " + ok + "/3 项安全隐私规则"), Toast.LENGTH_LONG).show();
                     } else {
-                        String msg = lastError[0] != null ? lastError[0] : "Failed to update privacy rules";
+                        String msg = lastError[0] != null ? lastError[0] : tr("Failed to update privacy rules", "更新隐私规则失败");
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
                     }
                 });
@@ -661,7 +661,7 @@ public final class PhoneProtection {
             Class<?> keyCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$" + keySimpleName, Utils.classLoader);
             Class<?> ruleCls = XReflect.findClassIfExists("org.telegram.tgnet.TLRPC$" + ruleSimpleName, Utils.classLoader);
             if (reqCls == null || keyCls == null || ruleCls == null) {
-                lastError[0] = "Privacy RPC classes not found on this client";
+                lastError[0] = tr("Privacy RPC classes not found on this client", "此客户端未找到隐私 RPC 类");
                 onDone.run();
                 return;
             }
@@ -674,13 +674,13 @@ public final class PhoneProtection {
                     succeeded.incrementAndGet();
                 } else {
                     String errText = readStringField(e, "text");
-                    lastError[0] = errText != null ? ("Failed: " + errText) : "Failed to update privacy rules";
+                    lastError[0] = errText != null ? (tr("Failed: ", "失败：") + errText) : tr("Failed to update privacy rules", "更新隐私规则失败");
                 }
                 onDone.run();
             }));
         } catch (Throwable t) {
             Logger.e(t);
-            lastError[0] = "Failed to update privacy rules";
+            lastError[0] = tr("Failed to update privacy rules", "更新隐私规则失败");
             onDone.run();
         }
     }
